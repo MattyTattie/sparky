@@ -769,3 +769,6 @@ Two fixes from the 27 Nov 2026 read-only review (NIGGLES "Next update"). Evidenc
 - Tests: tests/v501.test.mjs (the two cases plus Check certificate / auto N/A). Existing ring/TT tests updated (calc_v03, v184, v480, v500 method 103 now sets ring: true). Targeted run: 114 pass (v501, checks, limits, calc_v03, v184, v450, v470, v480, v490, v500). Quick every-screen-opens smoke: 42 routes at 390, 0 page/console errors, no sideways scroll. Backup-loads: old v0.18-shaped backup restores 3 records and its pages open; v0.49.0 backup restores 8 records and its pages open; export stays format 1, app sparky.
 - Screenshots (390 wide, phone): 01-ring-unticked-red.png, 02-ring-ticked-pass.png, 03-tt-10ma-pass.png (stitched: Max Zs 5000 Ω + IΔn 10 mA, then Zs 200 with no red).
 - Not pushed. Go-live later: push main, wait for Pages, check live sw.js says sparky-v0.50.1, smoke the update from v0.50.0.
+
+## v0.50.1 LIVE (30 Nov 2026 14:04 GMT, commit 7b8015d)
+Ring only when ticked or r1/rn/r2 filled; TT max Zs = 50 V / IΔn for any IΔn. Live check: 122/122 files match, version 0.50.1 shown, cache sparky-v0.50.1, 0 console errors.
