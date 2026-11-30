@@ -1,10 +1,10 @@
 # Sparky — niggles and update lists
 
-## v0.51.0 — BUILT LOCALLY 30 Nov 2026 (not live; screenshots in /workspace/polish-review/zspro-v0510/for-matthew/)
+## v0.51.0 — LIVE 30 Nov 2026 18:28 GMT (commit 0d94410; Android v6 released as app-v6)
 - [BUILT] Bonding schedule: main protective bonding per service (where connected, Ω, verified) plus supplementary, on one SCHEDULE OF PROTECTIVE BONDING sheet.
 - [BUILT] Board continuation sheet after the test results (per-phase readings and notes).
 - [BUILT] 3-phase: board tick, circuit phase L1/L2/L3/3-phase, per-phase (R1+R2) and Zs, table columns, numbering: single-phase 1, 2, 3; 3-phase way + phase 1L1 2L1 3L1 1L2…, all three phases "4L1-L3" (format to confirm with Matthew).
-- [BUILT] Android v6 APK (0.51.0), same key, not released.
+- [LIVE] Android v6 APK (0.51.0), same key: https://github.com/MattyTattie/sparky/releases/download/app-v6/ZsPro-0.51.0.apk
 - Later maybe: phase labels in Check certificate messages and on the wiring diagram; a load-per-phase balance line.
 
 ## LIVE in v0.50.1 (7b8015d, live 30 Nov 2026 14:04 GMT; 122/122 files match, live smoke 0 errors) — Next update (added 27 Nov 2026 from read-only review of live v0.50.0; Matthew said "add to the list") — BUILT LOCALLY in v0.50.1 (not live; screenshots in /workspace/polish-review/zspro-v0501/for-matthew/)
