@@ -800,7 +800,8 @@ function circuitEditor({ cert, c, ctx, back, title, prev, next, extra = [], more
   const bd = mw ? null : boardOf(cert, c); const on3 = !mw && boardIs3ph(cert, bd);
   const phBox = h('div'); const phReadBox = h('div');
   const drawPh = () => fill(phBox, on3 ? h('div', { class: 'f phasepick', style: 'margin-bottom:10px' }, h('span', { class: 'note' }, 'Phase (3-phase board)'),
-    h('div', { class: 'chips' }, PHASES.map(([v, lab]) => h('button', { type: 'button', class: 'chip' + (c.ph === v ? ' on' : ''), 'aria-pressed': String(c.ph === v), onclick: () => { c.ph = c.ph === v ? '' : v; changed(); drawPh(); drawPhRead(); } }, lab)))) : null);
+    h('div', { class: 'chips' }, PHASES.map(([v, lab]) => h('button', { type: 'button', class: 'chip' + (c.ph === v ? ' on' : ''), 'aria-pressed': String(c.ph === v), onclick: () => { c.ph = c.ph === v ? '' : v; changed(); drawPh(); drawPhRead(); } }, lab))),
+    c.ph ? h('p', { class: 'note phprint' }, `Prints as ${numLabel(cert, bd, c)} (way number on its phase).`) : h('p', { class: 'note phprint' }, 'Pick a phase and it prints as way + phase, e.g. 1L1.')) : null);
   const drawPhRead = () => fill(phReadBox, on3 && isTP(c) ? h('div', { class: 'rcdgrp phread' }, h('div', { class: 'phd' }, h('span', {}, 'Per phase (3-phase circuit)')),
     PH_READ.map(([k, lab]) => h('div', { class: 'grid3' }, ['L1', 'L2', 'L3'].map((p) => h('label', { class: 'f' }, h('span', {}, `${lab} ${p} (\u03a9)`),
       h('input', { value: c[k + p] ?? '', inputmode: 'decimal', 'aria-label': `${lab} ${p}`, oninput: (e) => { c[k + p] = e.target.value; applyPhaseMax(c, k); changed(); refresh(); } }))))),

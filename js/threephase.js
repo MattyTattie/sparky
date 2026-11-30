@@ -37,11 +37,33 @@ export function applyPhaseMax(c, k) {
 }
 export const hasPhaseReadings = (c) => isTP(c) && PH_KEYS.some((k) => s(c[k]));
 
-// Circuit number as printed: "1L1", "2L2", "4 TP". A number already typed with its phase ("1L1") is left alone.
+// Circuit number as printed (v0.51.0, Matthew 30 Nov):
+//  - single-phase board: the number as typed (1, 2, 3 …), never a phase suffix;
+//  - 3-phase board: way number + phase, the way counted per phase in schedule order: 1L1 2L1 3L1 … 1L2 2L2 …
+//    (or 1L1 1L2 1L3 2L1 … if the circuits are listed way by way). A circuit on all three phases takes the
+//    next way free on all three, e.g. "4L1-L3".
+//  Way numbers are only worked out while the board's numbers are the plain 1, 2, 3 … the app gives;
+//  numbers typed by hand are kept (with the phase added unless it's already in them, e.g. "1L1").
+export const TP_SUFFIX = 'L1-L3';
+const plainSeq = (b) => ((b && b.circuits) || []).every((c, i) => !s(c.num) || s(c.num) === String(i + 1));
+export function wayLabels(cert, b) {
+  const out = new Map(); if (!boardIs3ph(cert, b)) return out;
+  const auto = plainSeq(b); const n = { L1: 0, L2: 0, L3: 0 };
+  for (const c of (b && b.circuits) || []) {
+    const ph = phaseOf(cert, b, c); const typed = s(c.num);
+    if (!ph) { out.set(c, typed); continue; }
+    let way;
+    if (ph === '3P') { way = Math.max(n.L1, n.L2, n.L3) + 1; n.L1 = n.L2 = n.L3 = way; } else way = (n[ph] = n[ph] + 1);
+    const suf = ph === '3P' ? TP_SUFFIX : ph;
+    if (!auto && typed) out.set(c, /L\s*[123]/i.test(typed) ? typed : typed + suf);
+    else out.set(c, String(way) + suf);
+  }
+  return out;
+}
 export function numLabel(cert, b, c) {
-  const n = s(c && c.num); const ph = phaseOf(cert, b, c);
-  if (!ph || /L\s*[123]/i.test(n) || /\bTP\b/i.test(n)) return n;
-  return ph === '3P' ? `${n} TP` : `${n}${ph}`;
+  const n = s(c && c.num);
+  if (!b || !boardIs3ph(cert, b) || !(b.circuits || []).includes(c)) { const ph = phaseOf(cert, b, c); return !ph || /L\s*[123]/i.test(n) ? n : n + (ph === '3P' ? TP_SUFFIX : ph); }
+  return wayLabels(cert, b).get(c) ?? n;
 }
 // Circuits on each phase (a 3-phase circuit counts on all three).
 export function phaseCounts(b) {

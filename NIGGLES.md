@@ -3,7 +3,7 @@
 ## v0.51.0 — BUILT LOCALLY 30 Nov 2026 (not live; screenshots in /workspace/polish-review/zspro-v0510/for-matthew/)
 - [BUILT] Bonding schedule: main protective bonding per service (where connected, Ω, verified) plus supplementary, on one SCHEDULE OF PROTECTIVE BONDING sheet.
 - [BUILT] Board continuation sheet after the test results (per-phase readings and notes).
-- [BUILT] 3-phase: board tick, circuit phase L1/L2/L3/3-phase, per-phase (R1+R2) and Zs, table columns, 1L1 / 4 TP numbering.
+- [BUILT] 3-phase: board tick, circuit phase L1/L2/L3/3-phase, per-phase (R1+R2) and Zs, table columns, numbering: single-phase 1, 2, 3; 3-phase way + phase 1L1 2L1 3L1 1L2…, all three phases "4L1-L3" (format to confirm with Matthew).
 - [BUILT] Android v6 APK (0.51.0), same key, not released.
 - Later maybe: phase labels in Check certificate messages and on the wiring diagram; a load-per-phase balance line.
 

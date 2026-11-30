@@ -32,11 +32,14 @@ test('3-phase board: follows the supply unless set; phase labels; counts', () =>
   assert.equal(T.boardIs3ph(c, b), false);
   c.supply.conductors = '3-phase, 4-wire'; assert.equal(T.boardIs3ph(c, b), true);
   b.threePhase = false; assert.equal(T.boardIs3ph(c, b), false); delete b.threePhase;
-  const x = { num: '4', ph: 'L2' }; assert.equal(T.numLabel(c, b, x), '4L2');
-  assert.equal(T.numLabel(c, b, { num: '7', ph: '3P' }), '7 TP');
-  assert.equal(T.numLabel(c, b, { num: '1L1', ph: 'L1' }), '1L1', 'already typed with its phase');
-  assert.equal(T.numLabel(c, b, { num: '3' }), '3');
-  c.supply.conductors = '1-phase, 2-wire'; assert.equal(T.numLabel(c, b, x), '4', 'single-phase board: number as typed');
+  const set = (list) => { b.circuits = list.map((ph, i) => ({ num: String(i + 1), ph })); return b.circuits.map((x) => T.numLabel(c, b, x)).join(' '); };
+  assert.equal(set(['L1', 'L1', 'L1', 'L2', 'L2', 'L3']), '1L1 2L1 3L1 1L2 2L2 1L3', 'way number + phase, counted per phase');
+  assert.equal(set(['L1', 'L2', 'L3', 'L1', 'L2', 'L3']), '1L1 1L2 1L3 2L1 2L2 2L3', 'listed way by way');
+  assert.equal(set(['L1', 'L1', '3P', 'L2']), '1L1 2L1 3L1-L3 4L2', 'all three phases take the next way free on all three');
+  b.circuits = [{ num: '7', ph: 'L2' }, { num: '1L1', ph: 'L1' }, { num: '9', ph: '3P' }, { num: '3' }];
+  assert.deepEqual(b.circuits.map((x) => T.numLabel(c, b, x)), ['7L2', '1L1', '9L1-L3', '3'], 'numbers typed by hand are kept');
+  c.supply.conductors = '1-phase, 2-wire'; b.circuits = [{ num: '1', ph: 'L1' }, { num: '2', ph: 'L2' }];
+  assert.deepEqual(b.circuits.map((x) => T.numLabel(c, b, x)), ['1', '2'], 'single-phase board: plain numbers');
   assert.deepEqual(T.phaseCounts({ circuits: [{ ph: 'L1' }, { ph: 'L2' }, { ph: '3P' }, {}] }), { L1: 2, L2: 2, L3: 1, TP: 1, none: 1 });
 });
 
@@ -52,8 +55,7 @@ test('per-phase readings: highest fills the form box; only on a 3-phase circuit'
 test('copying: per-phase readings cleared; next way moves to the next phase', () => {
   const c = { ...blankCircuit(1), ph: '3P', zsL1: '0.6', r1r2L2: '0.3', zs: '0.6' };
   const k = copyCircuit(c, 2); assert.equal(k.zsL1, ''); assert.equal(k.r1r2L2, ''); assert.equal(k.ph, '3P');
-  const list = [{ ...blankCircuit(1), ph: 'L1', desc: 'A' }]; copyToNextWay(list, 0); assert.equal(list[1].ph, 'L2');
-  copyToNextWay(list, 1); assert.equal(list[2].ph, 'L3'); copyToNextWay(list, 2); assert.equal(list[3].ph, 'L1');
+  const list = [{ ...blankCircuit(1), ph: 'L1', desc: 'A' }]; copyToNextWay(list, 0); assert.equal(list[1].ph, 'L1', 'same phase: 1L1 → 2L1');
   const cert = sample3ph(); const cp = copyCertForJob(cert, {});
   const tp = cp.boards[0].circuits.find((x) => x.ph === '3P'); assert.equal(tp.zsL1, ''); assert.equal(tp.r1r2L3, '');
   assert.equal(cp.mainBond.Water.r, ''); assert.equal(cp.mainBond.Water.loc, cert.mainBond.Water.loc, 'where it connects is kept');
@@ -76,11 +78,12 @@ test('main bonding rows come from section J; own verified tick, else section J t
 test('PDF: 3-phase numbers, remark pointer, continuation sheet and protective bonding schedule', async () => {
   const c = sample3ph();
   const rows = scheduleRows(c, c.boards[0]);
-  assert.equal(rows[0].num, '1L1'); assert.equal(rows[rows.length - 1].num, `${c.boards[0].circuits.length} TP`);
+  assert.deepEqual(rows.map((r) => r.num), ['1L1', '2L1', '3L1', '1L2', '2L2', '3L2', '1L3', '2L3', '3L3', '4L1-L3', '5L1-L3']);
   assert.match(rows[rows.length - 1].remarks, /continuation sheet/);
   assert.equal(boardContCount(c), 1); assert.equal(bondSheetCount(c), 1);
   const f = await save('3ph.pdf', await certificatePdf(c, { profile: S.PROFILE }));
   const P = pages(f);
+  assert.match(P.find((t) => /CONTINUATION SHEET/.test(t)), /4L1-L3[\s\S]*5L1-L3/);
   const iT = P.findIndex((t) => /GENERIC SCHEDULE OF TEST RESULTS/.test(t));
   assert.match(P[iT + 1], /SCHEDULE OF TEST RESULTS – CONTINUATION SHEET/);
   assert.match(P[iT + 1], /3-phase board, phase sequence confirmed/);

@@ -13,7 +13,7 @@ export function sample3ph() {
   c.bonding = [{ id: 'x1', location: 'Bathroom', parts: 'Hot and cold water pipes, Central heating pipes', csa: '4', material: 'Copper', reading: '0.05', verified: true }];
   const b = c.boards[0]; b.phaseSeq = true;
   const ph = ['L1', 'L2', 'L3'];
-  b.circuits.forEach((x, i) => { x.ph = ph[i % 3]; });
+  b.circuits.forEach((x, i) => { x.ph = ph[Math.min(2, Math.floor(i / 3))]; }); // phase by phase: 1L1 2L1 3L1 1L2 …
   const tp = { ...b.circuits[0], id: 'tp1', num: String(b.circuits.length + 1), desc: 'Workshop 3-phase compressor', ph: '3P', device: 'mcb', bs: '60898', type: 'C', rating: '16', live: '4', cpc: '2.5', r1r2L1: '0.31', r1r2L2: '0.33', r1r2L3: '0.32', r1r2: '0.33', zsL1: '0.62', zsL2: '0.66', zsL3: '0.64', zs: '0.66', remarks: '' };
   const tp2 = { ...tp, id: 'tp2', num: String(b.circuits.length + 2), desc: 'Lathe', rating: '32', type: 'C', zsL1: '0.71', zsL2: '0.95', zsL3: '0.70', zs: '0.95', r1r2L1: '0.4', r1r2L2: '0.45', r1r2L3: '0.42', r1r2: '0.45' };
   b.circuits.push(tp, tp2);

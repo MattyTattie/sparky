@@ -255,7 +255,7 @@ export function copyToNextWay(circuits, ci) {
   let n = circuits[ci + 1];
   if (!n) { n = blankCircuit((parseInt(c.num, 10) || ci + 1) + 1); circuits.splice(ci + 1, 0, n); }
   for (const [k, v] of Object.entries(c)) if (!COPY_SKIP.includes(k) && !RESULT_KEYS.includes(k) && !PH_RESULT_KEYS.includes(k)) n[k] = JSON.parse(JSON.stringify(v ?? null));
-  if (['L1', 'L2', 'L3'].includes(c.ph)) n.ph = { L1: 'L2', L2: 'L3', L3: 'L1' }[c.ph]; // v0.51.0: the next way is on the next phase
+  if (c.ph) n.ph = c.ph; // v0.51.0: same phase, so the next way is the next number on it (1L1 → 2L1)
   return ci + 1;
 }
 
