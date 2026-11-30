@@ -68,7 +68,14 @@ export const MAX_ZS = {
 };
 
 // Table 41.5 — max Zs where an RCD gives fault protection (TT, 50 V / IΔn).
+// The four tabulated sizes are stored as printed. Any other IΔn uses the same rule: 50 V ÷ IΔn.
 export const RCD_ZS = { source: 'BS 7671 Table 41.5 (TT, 50 V touch voltage)', 30: 1667, 100: 500, 300: 167, 500: 100 };
+export function rcdMaxZs(idn) {
+  const n = Number(idn);
+  if (!(n > 0) || !isFinite(n)) return null;
+  if (RCD_ZS[n] != null) return RCD_ZS[n];
+  return Math.round(50 / (n / 1000));
+}
 
 // The protective devices the app offers, mapped to the table above.
 // bs = what goes in the BS (EN) column of the schedule.

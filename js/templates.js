@@ -111,10 +111,11 @@ export const DEVICE_KEYS = ['bs', 'type', 'rating', 'bka', 'maxZs', 'rcdBs', 'rc
 const blankV = (v) => v == null || String(v).trim() === '';
 // Is box k of circuit c an automatic N/A? (irV's 500 V default counts as empty on a spare.)
 // v0.18.4: a circuit that isn't a ring final: empty r1 / rn / r2 boxes are an automatic N/A too.
-// (Same rule as checks.js isRingLike: ticked ring, any real ring reading, or "ring" in the description.)
+// v0.50.1: same rule as checks.js isRingLike — only a ticked "Ring final circuit", or filled r1/rn/r2.
+// The tick being off is definitive. Descriptions (e.g. "sockets" or "ring") are not guessed from.
 export const RING_KEYS = ['r1', 'rn', 'r2'];
 const realV = (v) => v != null && String(v).trim() !== '' && !/^n\/?a$/i.test(String(v).trim());
-export const isRingCircuit = (c) => !!c && (c.ring === true || (c.ring !== false && (RING_KEYS.some((k) => realV(c[k])) || /\bring\b/i.test(c.desc || ''))));
+export const isRingCircuit = (c) => !!c && (c.ring === true || (c.ring !== false && RING_KEYS.some((k) => realV(c[k]))));
 // v0.48: boxes N/A'd when "No device fitted" is ticked (device + test results + IR voltage).
 export const NODEV_KEYS = [...DEVICE_KEYS, ...RESULT_KEYS, 'irV'];
 const isNAish = (v) => blankV(v) || /^n\/?a$/i.test(String(v ?? '').trim());

@@ -28,7 +28,7 @@ test('BS 3036 rewirable: In ≤ 0.725 × Iz on the schedule (433.1.202), same as
   assert.equal(ocpdShort(c, true), '20 A'); assert.equal(ocpdShort(mcb(1, { rating: '32' }), true), 'B32 A'); assert.equal(cableLabel(c), '2.5/1.5mm\u00b2 T&E \u00b7 20 A');
 });
 test('ring final on 2.5 mm² method 103: the ring rule (Iz ≥ 20 A, 433.1.204)', () => {
-  const c = mcb(3, { desc: 'Ring sockets (FAKE)', rating: '32', live: '2.5', ref: '103' });
+  const c = mcb(3, { desc: 'Ring sockets (FAKE)', rating: '32', live: '2.5', ref: '103', ring: true });
   const r = cableCheck(c); assert.equal(r.level, 'red'); assert.equal(r.reg, '433.1.204'); assert.match(r.msg, /ring final/i); assert.match(r.msg, /20 A/);
 });
 test('Supplied from: one reader for checks, diagram and board page ("DB1/9", "DB 1 - 9", "Circuit 9 of DB1")', () => {

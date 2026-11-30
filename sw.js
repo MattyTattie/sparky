@@ -5,7 +5,7 @@
 // which is only bumped when one of THEM changes. An app update then downloads about 0.6 MB instead of 6 MB.
 // Shares the mattytattie.github.io origin with Hearth, so it only ever
 // deletes caches whose names start with "sparky-".
-const CACHE = 'sparky-v0.50.0';
+const CACHE = 'sparky-v0.50.1';
 const VENDOR_CACHE = 'sparky-vendor-1';
 const FILES = [
   "./",

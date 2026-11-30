@@ -1,5 +1,10 @@
 # Sparky — niggles and update lists
 
+## Next update (added 27 Nov 2026 from read-only review of live v0.50.0; Matthew said "add to the list") — BUILT LOCALLY in v0.50.1 (not live; screenshots in /workspace/polish-review/zspro-v0501/for-matthew/)
+- [BUILT locally v0.50.1, not live] MEDIUM — **Ring guess from description**: 32 A on 2.5 mm² method C named like "Kitchen sockets" with "Ring final circuit" NOT ticked is still treated as a ring and passes (433.1.204). Should only treat as ring when Ring is ticked (or r1/rn/r2 filled); otherwise 32 A > 27 A red (433.1.1). Now only a ticked Ring final (or filled r1/rn/r2) counts, everywhere: circuit page, Check certificate, schedule, PDFs, r1/rn/r2 N/A auto-fill, diagram. Descriptions such as "sockets" or "ring" are not guessed from. Tick off is definitive.
+- [BUILT locally v0.50.1, not live] MEDIUM — **TT max Zs for any IΔn**: Table 41.5 only wired for 30/100/300/500 mA; other sizes (e.g. 10 mA RCBO) fall back to MCB tables and go wrongly red. Use 50 V ÷ IΔn for any IΔn. `rcdMaxZs` in limits.js: tabulated sizes stay 1667/500/167/100 Ω; 10 mA is 5000 Ω. limitZs / check / schedule / PDF all follow. A 10 mA RCBO on TT with Zs 200 Ω passes, with no "needs an RCD" message.
+
+
 ## Audit 2 (19 Nov 2026, v0.49.0) — BUILT and LIVE in v0.50.0 (main 966def1, pushed 23 Nov 2026 21:49 GMT, live 21:49:57 GMT; live smoke passed, see HANDOFF v0.50.0 and /workspace/polish-review/zspro-v0500/live/)
 v0.50.0 build (19 Nov 2026, evening GMT): every fault, continuity item and idea below is built; Lighten built except minify (skipped, see below).
 v0.50.0 evidence: /workspace/polish-review/zspro-v0500/: for-matthew/ (390-/1440- 01…17), crawl.json + shots/ (54 routes × 390/1440 + empty: 0 errors, no sideways scroll), features500.json, retest490/ (v0.49.0 features rechecked), backup/ (both ways with live v0.49.0), pdfs/ (EIC/EICR/MW, 0 overlaps), measure/measure500.json (throttled size/speed + offline). Tests: tests/v500.test.mjs.

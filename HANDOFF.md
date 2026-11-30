@@ -1,6 +1,6 @@
 # Handoff notes
 
-Status: live is **v0.50.0 beta** (https://mattytattie.github.io/sparky/, main 966def1, pushed 23 Nov 2026 21:49 GMT; live sw.js serves sparky-v0.50.0 from 21:49:57 GMT; Matthew 23 Nov 21:47: "publish zs pro update"). Previous: v0.49.0 (main 25c4d36, live 19 Nov 2026 ~21:20 GMT). Android: last published APK is still Zs Pro v5 (0.45.0) at https://github.com/MattyTattie/sparky/releases/download/app-v5/ZsPro-0.45.0.apk. The app is called Zs Pro; repo, data keys, cache prefix and Android package still say sparky on purpose (see RENAME.md).
+Status: live is still **v0.50.0 beta** (https://mattytattie.github.io/sparky/, main 966def1, pushed 23 Nov 2026 21:49 GMT; live sw.js serves sparky-v0.50.0 from 21:49:57 GMT). **v0.50.1 is built locally, not live** (30 Nov 2026; screenshots for Matthew first — do not push until he says go live). Previous live: v0.49.0 (main 25c4d36, live 19 Nov 2026 ~21:20 GMT). Android: last published APK is still Zs Pro v5 (0.45.0) at https://github.com/MattyTattie/sparky/releases/download/app-v5/ZsPro-0.45.0.apk. The app is called Zs Pro; repo, data keys, cache prefix and Android package still say sparky on purpose (see RENAME.md).
 Run the tests with `node --test tests/*.test.mjs tests/*.test.js` (plain `node --test tests/` doesn't work on Node 24). PDF tests find jsPDF's Node build through tests/jspdf-node.cjs; if it's missing it runs tests/setup-jspdf.sh (npm, into tests/.jspdf, git-ignored).
 
 Open points
@@ -760,3 +760,12 @@ Fixes every audit item; see NIGGLES "Audit (19 Nov 2026)" for the item-by-item l
   - PDFs build with 0 overlaps.
   - The old backup restores 3 records; its spare shows N/A and its PDF builds.
 
+
+## v0.50.1 beta (BUILT LOCALLY 30 Nov 2026, not live; wait for Matthew to say go live)
+Two fixes from the 27 Nov 2026 read-only review (NIGGLES "Next update"). Evidence: /workspace/polish-review/zspro-v0501/for-matthew/.
+- **Ring finals are no longer guessed from the description.** A circuit is a ring only when "Ring final circuit" is ticked, or r1/rn/r2 have been filled in. Tick off is definitive. `isRingCircuit` in js/templates.js (used by isRingLike, isRingC, auto N/A of r1/rn/r2, the circuit page checkbox, Check certificate, schedule, PDFs, diagram). cableCheck no longer treats a 30/32 A 2.5 mm² circuit named like "Kitchen sockets" as a ring. Case: 32 A on 2.5 mm² method C, "Kitchen sockets", tick off → red, 32 A > 27 A (Reg 433.1.1); tick on → passes on 433.1.204 (Iz ≥ 20 A).
+- **TT max Zs for any IΔn.** `rcdMaxZs` in js/limits.js applies the Table 41.5 rule (50 V ÷ IΔn) to every IΔn, not only 30/100/300/500 mA. The printed table figures are unchanged (30 mA = 1667 Ω, 100 = 500, 300 = 167, 500 = 100). A 10 mA RCBO on TT with Zs 200 Ω passes (max 5000 Ω) and does not show "needs an RCD". limitZs in js/checks.js feeds the circuit page, Check certificate, schedule and PDFs.
+- Version: APP_VERSION `0.50.1 beta`, service worker cache `sparky-v0.50.1`. Vendor cache, DB name, section ids, sync v3 and backup format 1 are unchanged.
+- Tests: tests/v501.test.mjs (the two cases plus Check certificate / auto N/A). Existing ring/TT tests updated (calc_v03, v184, v480, v500 method 103 now sets ring: true). Targeted run: 114 pass (v501, checks, limits, calc_v03, v184, v450, v470, v480, v490, v500). Quick every-screen-opens smoke: 42 routes at 390, 0 page/console errors, no sideways scroll. Backup-loads: old v0.18-shaped backup restores 3 records and its pages open; v0.49.0 backup restores 8 records and its pages open; export stays format 1, app sparky.
+- Screenshots (390 wide, phone): 01-ring-unticked-red.png, 02-ring-ticked-pass.png, 03-tt-10ma-pass.png (stitched: Max Zs 5000 Ω + IΔn 10 mA, then Zs 200 with no red).
+- Not pushed. Go-live later: push main, wait for Pages, check live sw.js says sparky-v0.50.1, smoke the update from v0.50.0.

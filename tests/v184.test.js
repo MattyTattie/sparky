@@ -10,7 +10,9 @@ test('v0.18.4 non-ring circuit: empty r1/rn/r2 are automatic N/A, typed values k
 });
 test('v0.18.4 ring circuit still needs real readings', () => {
   for (const k of ['r1', 'rn', 'r2']) assert.equal(autoNA(ring, k), false);
-  assert.equal(isRingCircuit({ desc: 'Ring final kitchen' }), true);
+  assert.equal(isRingCircuit({ desc: 'Ring final kitchen' }), false, 'v0.50.1: description is not guessed');
+  assert.equal(isRingCircuit({ desc: 'Kitchen sockets', r1: '0.5' }), true, 'filled r1 still counts');
+  assert.equal(isRingCircuit({ desc: 'Kitchen sockets', ring: true }), true);
   assert.equal(autoNA({ ...radial, ring: true }, 'r1'), false); // marking it a ring clears the auto N/A
   assert.equal(stepDone(ring, 'ring'), false);
   const p = progress({ circuits: [radial, ring] }, 'ring'); assert.deepEqual(p, { need: 1, done: 0 });

@@ -52,8 +52,11 @@ test('3-core SWA in the calculator', () => {
 test('circuit check: device bigger than the cable rating (e.g. B32 on 2.5 T&E clipped) → red since v0.49.0 (Reg 433.1.1), but rings are fine', () => {
   const spd = { desc: 'SPD', wiring: 'A', ref: 'C', live: '2.5', cpc: '1.5', rating: '32', device: 'mcb', type: 'B' };
   assert.equal(cableCheck(spd).level, 'red'); assert.equal(checkCircuit(spd).flags.live.level, 'red');
-  assert.equal(cableCheck({ ...spd, desc: 'Downstairs sockets' }).level, null);
+  // v0.50.1: a "sockets" name is not a ring unless the tick is on or r1/rn/r2 are filled
+  const sock = cableCheck({ ...spd, desc: 'Downstairs sockets' });
+  assert.equal(sock.level, 'red'); assert.equal(sock.reg, '433.1.1');
   assert.equal(cableCheck({ ...spd, desc: 'Kitchen', r1: '0.52' }).level, null);
+  assert.equal(cableCheck({ ...spd, desc: 'Downstairs sockets', ring: true }).level, null);
   assert.equal(cableCheck({ ...spd, rating: '16', ref: '103' }).level, 'red', '13.5 A in an insulated stud wall');
   assert.equal(cableCheck({ ...spd, rating: '20' }).level, null);
 });

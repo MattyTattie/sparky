@@ -47,10 +47,11 @@ test('isRingC uses the same rule as the Ring final circuit tick', () => {
   assert.equal(isRingC(kitchenOff), false);
   assert.equal(isRingCircuit(upstairsOn), true);
   assert.equal(isRingC(upstairsOn), true);
-  // tick off is definitive even if the name says ring
+  // tick off is definitive even if the name says ring and readings are present
   assert.equal(isRingC({ desc: 'Ring kitchen', ring: false, r1: '0.5' }), false);
-  // name still counts when the tick has never been set
-  assert.equal(isRingC({ desc: 'Ring kitchen' }), true);
+  // v0.50.1: the name is not guessed; filled r1 still counts when the tick has never been set
+  assert.equal(isRingC({ desc: 'Ring kitchen' }), false);
+  assert.equal(isRingC({ desc: 'Ring kitchen', r1: '0.5' }), true);
 });
 
 test('cableCheck applies optional Ca / Cg / Ci; no factors keeps the old It wording', () => {

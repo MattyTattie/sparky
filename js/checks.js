@@ -8,7 +8,7 @@ import { maxZsForTrip } from './limits.js';
 import { parseFeed, feedCircuit } from './feed.js';
 import { rcdForWay, hasRcd2 } from './rcdways.js';
 import { adiabatic, kFor } from './design.js';
-import { maxZs, coldLimit, irMinFor, IR_TABLE, rcdTimeLimit, RING, RCD_ZS, deviceById, deviceFromBs, isLegacyTable, RULE_OF_THUMB } from './limits.js';
+import { maxZs, coldLimit, irMinFor, IR_TABLE, rcdTimeLimit, RING, RCD_ZS, rcdMaxZs, deviceById, deviceFromBs, isLegacyTable, RULE_OF_THUMB } from './limits.js';
 
 // "0.42" -> 0.42, ">999" -> 999, "≥200" -> 200, "N/A" / "" / "LIM" -> null
 export function num(v) {
@@ -82,8 +82,8 @@ export function limitZs(c, ctx = {}) {
   // v0.45: only a real IΔn counts ('N/A' in the RCD boxes = no RCD, so the Table 41.3 figure applies)
   const ttr = ctx.earthing === 'TT' ? ttRcdFor(c, ctx) : null; // v0.49.0: the board's RCD or one upstream counts too
   if (ttr) {
-    const idn = ttr.idn;
-    if (RCD_ZS[idn]) return { value: RCD_ZS[idn], source: RCD_ZS.source + (ttr.where ? ` (${ttr.where})` : ''), tt: true };
+    const v = rcdMaxZs(ttr.idn);
+    if (v != null) return { value: v, source: RCD_ZS.source + (ttr.where ? ` (${ttr.where})` : ''), tt: true };
   }
   const v = maxZs({ device: c.device, type: c.type, rating: c.rating, time: c.time || 0.4 });
   return v == null ? { value: null, source: '' } : { value: v, source: 'BS 7671 Table 41.' + (Number(c.time) >= 5 ? '4' : (c.device === 'mcb' || c.device === 'rcbo' ? '3' : '2')) + (isLegacyTable(c.device) ? ' (legacy table — check)' : '') };
@@ -92,7 +92,6 @@ export function limitZs(c, ctx = {}) {
 // ---- Cable vs device (Appendix 4 tabulated ratings, before correction factors) ----
 const hasVal = (v) => v != null && String(v).trim() !== '' && !/^n\/?a$/i.test(String(v).trim());
 export const isRingLike = isRingCircuit;
-const SOCKETY = /sock|skt|ring/i;
 export function cableTable(c) {
   const p = CABLE_PICKS[c.cable]; if (p) return p.calc;
   const w = String(c.wiring || '').toUpperCase();
@@ -143,7 +142,8 @@ export function cableCheck(c) {
   const cfBit = fuse3036 ? ` A BS 3036 rewirable fuse needs In \u2264 0.725 \u00d7 Iz (Reg 433.1.202): 0.725 \u00d7 ${cmp} A = ${izCf} A.` : '';
   const out = (level, msg, reg) => ({ level, msg, ...(reg ? { reg } : {}), it, iz: used ? iz : it, ca, cg, ci, factor, cf });
   if (In == null) return out(null, base);
-  const ringShape = live >= 2.5 && [30, 32].includes(In) && (isRingLike(c) || (c.ring !== false && live === 2.5 && SOCKETY.test(c.desc || '')));
+  // v0.50.1: a ring only when the tick is on, or r1/rn/r2 are filled (isRingLike). Descriptions like "sockets" are not guessed from.
+  const ringShape = live >= 2.5 && [30, 32].includes(In) && isRingLike(c);
   if (!ringShape && In <= izCf + 1e-9) return out(null, base + (fuse3036 ? cfBit + ` ${In} A is OK.` : ''));
   if (ringShape) {
     if (cmp >= ringNeed - 1e-9) return out(null, `${base} ${In} A on ${live} mm² is OK as a ring final (Regulation 433.1.204, Iz ≥ 20 A); a ${live} mm² radial can\u2019t be on ${In} A.`);
