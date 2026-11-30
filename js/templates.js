@@ -74,11 +74,13 @@ export function applyTemplate(c, t) {
   return { ...c, ...vals, spare: false, autoF };
 }
 export const RESULT_KEYS = ['r1', 'rn', 'r2', 'r1r2', 'R2', 'irLL', 'irLE', 'pol', 'zs', 'rcdMs', 'rcdBtn', 'afddBtn', 'remarks'];
+// v0.51.0: per-phase readings on a 3-phase circuit (optional keys; see threephase.js). Cleared with the readings.
+export const PH_RESULT_KEYS = ['r1r2L1', 'r1r2L2', 'r1r2L3', 'zsL1', 'zsL2', 'zsL3'];
 const newCircuitId = () => 'c' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 export function copyCircuit(c, nextNum, { keepResults = false } = {}) {
   const out = { ...JSON.parse(JSON.stringify(c)), id: newCircuitId(), num: String(nextNum) };
   // a copied row keeps the circuit details; readings only if asked
-  if (!keepResults) for (const k of RESULT_KEYS) out[k] = '';
+  if (!keepResults) { for (const k of RESULT_KEYS) out[k] = ''; for (const k of PH_RESULT_KEYS) if (k in out) out[k] = ''; }
   return out;
 }
 // Copy a whole board: new ids for the board and every circuit; readings cleared unless asked.
@@ -252,7 +254,8 @@ export function copyToNextWay(circuits, ci) {
   const c = circuits[ci]; if (!c) return null;
   let n = circuits[ci + 1];
   if (!n) { n = blankCircuit((parseInt(c.num, 10) || ci + 1) + 1); circuits.splice(ci + 1, 0, n); }
-  for (const [k, v] of Object.entries(c)) if (!COPY_SKIP.includes(k) && !RESULT_KEYS.includes(k)) n[k] = JSON.parse(JSON.stringify(v ?? null));
+  for (const [k, v] of Object.entries(c)) if (!COPY_SKIP.includes(k) && !RESULT_KEYS.includes(k) && !PH_RESULT_KEYS.includes(k)) n[k] = JSON.parse(JSON.stringify(v ?? null));
+  if (['L1', 'L2', 'L3'].includes(c.ph)) n.ph = { L1: 'L2', L2: 'L3', L3: 'L1' }[c.ph]; // v0.51.0: the next way is on the next phase
   return ci + 1;
 }
 

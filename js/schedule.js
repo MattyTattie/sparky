@@ -12,6 +12,7 @@ import { field, stateLine, addObsDialog } from './certui.js';
 import { sectionsFor, get, set, mainSwitchFields } from './certmodel.js';
 import { mainFromScan, mainSummary, mirrorMainRcd, liftBoardRcdToMain, mainAt, scanBoardExtras } from './boardmain.js';
 import { msIsRcdAt } from './certmodel.js';
+import { boardIs3ph, isTP, numLabel, phaseCounts, applyPhaseMax, PHASES, PH_READ } from './threephase.js';
 import { QUICK, planQuick, applyQuick, undoQuick } from './quickfill.js';
 import { supplyKindOf, feedInfo, circuitSpurList, addSpur, removeSpur, updateSpur, spurLabel, SPUR_DEVICES, spurLoadsFor, canSitInRing, spurNeedsLoad, namedLoadKind, pointKind, roomPointsNote, diagramPointTotal, setPointsToDiagramTotal, pointCount, KIND_ONE, spurFromOptions, spurAfterOptions, spurInRing, isRingC } from './wiring.js';
 // v0.49.0: a board page shows only its own missing readings, each circuit a link (tap to jump to it)
@@ -181,11 +182,22 @@ function boardDetails(cert, b) {
       h('div', { class: 'grid3' }, F('ocpdBs', 'Supplying device BS (EN)'), F('ocpdType', 'Type'), F('ocpdRating', 'Rating (A)', 'num')),
       h('div', { class: 'grid3' }, F('zdb', 'Zdb (Ω)', 'num'), F('ipf', 'PFC (Ipf, kA)', 'num'), F('maxDemand', 'Max demand (A)', 'num')),
       h('a', { class: 'btn small', href: `#/calc/fault/${cert.id}/${cert.boards.indexOf(b)}` }, 'Work out the PFC at a sub-board'),
+      threePhaseBox(cert, b, bk),
       cert.boards.indexOf(b) > 0 ? boardEarthing(cert, b) : null,
       cert.boards.indexOf(b) > 0 ? boardMainSwitch(cert, b, () => rcdBox.redraw()) : msPointer(cert),
       h('div', { class: 'note', style: 'margin-top:12px' }, 'Other sources'), bidiTick(cert, b),
       spdGrid(cert, b),
-      rcdBox));
+      rcdBox,
+      // v0.51.0: this board's continuation sheet (after its test results), e.g. vulnerable equipment, extra remarks
+      field(b, { k: 'contNotes', label: 'Continuation sheet notes (optional)', type: 'area', placeholder: 'e.g. Equipment vulnerable to testing, readings that need more room than the Remarks box' }),
+      h('p', { class: 'note' }, 'Anything here prints on a continuation sheet after this board\u2019s test results' + (boardIs3ph(cert, b) ? ', with the per-phase readings of its 3-phase circuits.' : '.'))));
+}
+// v0.51.0: 3-phase board: on by default when the supply is 3-phase; each circuit gets a phase (L1 / L2 / L3 / all three).
+function threePhaseBox(cert, b, bk) {
+  const on = boardIs3ph(cert, b); const n = phaseCounts(b);
+  return h('div', { class: 'tpbox' },
+    h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: on, onchange: (e) => { b.threePhase = e.target.checked; changed(); BD_OPEN.add(bk); render(); } }), '3-phase board (circuits on L1 / L2 / L3)'),
+    on ? h('div', { class: 'note tpcount' }, `Circuits on L1: ${n.L1} · L2: ${n.L2} · L3: ${n.L3}` + (n.TP ? ` (${n.TP} of them on all three phases)` : '') + (n.none ? ` · ${n.none} with no phase yet` : '') + '. Pick each circuit\u2019s phase on its page. Tick \u201cPhase sequence confirmed\u201d under Board checks when you\u2019ve checked it.') : null);
 }
 // v0.47.0: when the main switch is an RCD, its boxes are the board's RCD (no second set to fill in)
 function boardRcdBox(cert, b) {
@@ -472,7 +484,7 @@ function circuitCards(cert, b, bi) {
     const dev = isSpare(c) ? spareLine(c, (deviceById(c.device) || {}).label ? deviceById(c.device).label.split(' ')[0] : (c.bs || '')) : `${ocpdShort(c, true)} ${devShortLabel(deviceById(c.device) || deviceFromBs(c.bs)) || c.bs || ''} · ${c.live || '–'}/${c.cpc || '–'} mm²${res.maxZs != null ? ` · max Zs ${res.maxZs}` : ''}`;
     const tick = selecting ? h('input', { type: 'checkbox', class: 'seltick', checked: SEL.ids.has(c.id) ? true : null, 'aria-label': 'Tick circuit ' + c.num, onclick: (e) => e.stopPropagation(), onchange: (e) => { if (e.target.checked) SEL.ids.add(c.id); else SEL.ids.delete(c.id); render(); } }) : null;
     return h(selecting ? 'label' : 'a', { class: 'ccard ' + cls + (selecting ? ' selecting' + (SEL.ids.has(c.id) ? ' ticked' : '') : ''), href: selecting ? null : `#/cert/${cert.id}/b/${bi}/c/${ci}` },
-      h('div', { class: 'hd' }, tick, h('span', { class: 'no' }, c.num), h('span', { class: 'ds' }, c.desc || 'No description'), res.worst ? h('span', { class: 'pill ' + res.worst }, res.worst === 'red' ? 'Check' : 'Look') : null),
+      h('div', { class: 'hd' }, tick, h('span', { class: 'no' }, numLabel(cert, b, c)), h('span', { class: 'ds' }, c.desc || 'No description'), res.worst ? h('span', { class: 'pill ' + res.worst }, res.worst === 'red' ? 'Check' : 'Look') : null),
       h('div', { class: 'dv' }, dev), isSpare(c) ? null : summary(c, res),
       res.worst ? h('div', { class: 'note', style: 'margin-top:4px;color:' + (res.worst === 'red' ? '#c62828' : '#a86a00') }, Object.values(res.flags).find((f) => f.level === res.worst).msg) : null);
   }));
@@ -484,7 +496,7 @@ route(/^\/cert\/([^/]+)\/b\/(\d+)\/c\/(\d+)$/, async (id, bi, ci) => {
   const b = cert.boards[+bi]; if (cert.type === 'MW' || !b) return notFound('board', { back: '#/cert/' + id, backLabel: 'Back to the certificate', inWhat: 'this certificate' });
   const c = b.circuits[+ci]; if (!c) return notFound('circuit', { back: `#/cert/${id}/b/${bi}`, backLabel: `Back to ${b.ref || 'the board'}`, inWhat: b.ref || 'this board' });
   const base = `#/cert/${id}/b/${bi}`;
-  circuitEditor({ cert, c, ctx: () => ctxFor(cert, b), back: base, title: `Circuit ${c.num}`,
+  circuitEditor({ cert, c, ctx: () => ctxFor(cert, b), back: base, title: `Circuit ${numLabel(cert, b, c)}`,
     prev: +ci > 0 ? `${base}/c/${+ci - 1}` : null, next: +ci < b.circuits.length - 1 ? `${base}/c/${+ci + 1}` : null,
     extra: [
       h('button', { class: 'btn small', title: 'Device, cable and method go to the next way (not the description or test results)', onclick: () => { const ni = copyToNextWay(b.circuits, +ci); changed(); toast('Copied to way ' + b.circuits[ni].num); go(`${base}/c/${ni}`); } }, 'Copy to next way'),
@@ -784,6 +796,16 @@ function circuitEditor({ cert, c, ctx, back, title, prev, next, extra = [], more
     }, onEnd: () => { rec = null; btn.textContent = 'Say readings'; }, onError: (err) => toast(err.message) });
   } }, 'Say readings') : null;
   const sect = (t, ...kids) => h('div', { class: 'card' }, h('h2', {}, t), kids);
+  // v0.51.0: on a 3-phase board: which phase, and per-phase readings for a 3-phase circuit
+  const bd = mw ? null : boardOf(cert, c); const on3 = !mw && boardIs3ph(cert, bd);
+  const phBox = h('div'); const phReadBox = h('div');
+  const drawPh = () => fill(phBox, on3 ? h('div', { class: 'f phasepick', style: 'margin-bottom:10px' }, h('span', { class: 'note' }, 'Phase (3-phase board)'),
+    h('div', { class: 'chips' }, PHASES.map(([v, lab]) => h('button', { type: 'button', class: 'chip' + (c.ph === v ? ' on' : ''), 'aria-pressed': String(c.ph === v), onclick: () => { c.ph = c.ph === v ? '' : v; changed(); drawPh(); drawPhRead(); } }, lab)))) : null);
+  const drawPhRead = () => fill(phReadBox, on3 && isTP(c) ? h('div', { class: 'rcdgrp phread' }, h('div', { class: 'phd' }, h('span', {}, 'Per phase (3-phase circuit)')),
+    PH_READ.map(([k, lab]) => h('div', { class: 'grid3' }, ['L1', 'L2', 'L3'].map((p) => h('label', { class: 'f' }, h('span', {}, `${lab} ${p} (\u03a9)`),
+      h('input', { value: c[k + p] ?? '', inputmode: 'decimal', 'aria-label': `${lab} ${p}`, oninput: (e) => { c[k + p] = e.target.value; applyPhaseMax(c, k); changed(); refresh(); } }))))),
+    h('p', { class: 'note' }, 'The highest of the three fills the schedule\u2019s (R1 + R2) and Zs boxes. All three print on the board\u2019s continuation sheet.')) : null);
+  drawPh(); drawPhRead();
   const hasAfdd = ['afddBs', 'afddType', 'afddRating'].some((k) => String(c[k] || '').trim());
   page(title, h('div', { class: 'circuitpage' },
     h('div', { class: 'circuit-scroll' },
@@ -793,7 +815,7 @@ function circuitEditor({ cert, c, ctx, back, title, prev, next, extra = [], more
         h('div', { class: 'btns' }, more, mic),
         mic ? h('p', { class: 'note voicenote' }, 'Voice entry uses Google\u2019s speech service: what you say is sent to Google to turn it into text. Typing never leaves this device.') : null) : null),
     // v0.14: the RCD boxes (cols 13-16) sit with the protective device, before the cable.
-    sect('Circuit details', h('div', { class: 'grid2' }, inp('num'), inp('points')), inp('desc'), noDevBox, pBox, devBox,
+    sect('Circuit details', h('div', { class: 'grid2' }, inp('num'), inp('points')), phBox, inp('desc'), noDevBox, pBox, devBox,
       h('div', { class: 'rcdgrp' }, h('div', { class: 'phd' }, h('span', {}, 'RCD (if any)')),
         h('div', { class: 'grid2' }, inp('rcdBs'), inp('rcdType'), inp('rcdIdn'), inp('rcdRating')), cTypeChips, rcdHint(c, cert).map((tx) => h('p', { class: 'note rcdhint' }, tx)), mw ? null : (wrBox = whichRcd(cert, c))),
       // v0.32: optional AFDD details (printed on the Minor Works form, which has the boxes). v0.45: folded.
@@ -808,7 +830,7 @@ function circuitEditor({ cert, c, ctx, back, title, prev, next, extra = [], more
       mw ? null : spurEditor(c, () => { changed(); refresh(); })),
     sect('Test results', quickFillRow(c),
       ringInputs, h('div', { class: 'grid2' }, inp('r1r2'), inp('R2')), ringBox,
-      inp('irV'), inp('irLL'), inp('irLE'), inp('pol'), inp('zs'), inp('rcdMs'), inp('rcdBtn'), inp('afddBtn'), inp('remarks'), obsBox),
+      inp('irV'), inp('irLL'), inp('irLE'), inp('pol'), phReadBox, inp('zs'), inp('rcdMs'), inp('rcdBtn'), inp('afddBtn'), inp('remarks'), obsBox),
     ),
     h('div', { class: 'circuitnav', role: 'navigation', 'aria-label': 'Circuits' }, prev ? h('a', { class: 'btn', href: prev }, '← Previous') : null, h('a', { class: 'btn', href: back }, 'All circuits'), next ? h('a', { class: 'btn primary', href: next }, 'Next →') : null)
   ), { back, sub: c.desc || '' });
@@ -819,8 +841,12 @@ function circuitEditor({ cert, c, ctx, back, title, prev, next, extra = [], more
 function scheduleTable(cert, b, bi) {
   const autoFillOcpd = (x) => autoFill0(x, { board: b });
   const cols = FIELDS.filter((f) => f.k !== 'maxZs');
+  // v0.51.0: a 3-phase board gets a Phase column and per-phase (R1 + R2) and Zs columns (the form's own box takes the highest)
+  const on3 = boardIs3ph(cert, b); const PHS = ['L1', 'L2', 'L3'];
+  const phHead = (k) => (on3 && (k === 'R2' || k === 'zs') ? PHS.map((p) => h('th', { class: 'ph3' }, h('span', { class: 'n' }, '3ph'), (k === 'R2' ? 'R1+R2 ' : 'Zs ') + p)) : null);
   const head = h('tr', {}, h('th', { class: 'sl' }, h('span', { class: 'n' }, '1'), 'No.'), h('th', { class: 'sl2' }, h('span', { class: 'n' }, '2'), 'Description'),
-    cols.slice(2).map((f) => [h('th', {}, h('span', { class: 'n' }, f.col), f.short), f.k === 'bka' ? h('th', {}, h('span', { class: 'n' }, '12'), 'Max Zs') : null]), h('th', {}, ''));
+    on3 ? h('th', { class: 'ph3' }, h('span', { class: 'n' }, '3ph'), 'Phase') : null,
+    cols.slice(2).map((f) => [h('th', {}, h('span', { class: 'n' }, f.col), f.short), f.k === 'bka' ? h('th', {}, h('span', { class: 'n' }, '12'), 'Max Zs') : null, phHead(f.k)]), h('th', {}, ''));
   const body = h('tbody');
   b.circuits.forEach((c, ci) => {
     const cells = {}; let maxCell; let td0 = null;
@@ -839,8 +865,13 @@ function scheduleTable(cert, b, bi) {
       const td = h('td', { class: f.k === 'desc' ? 'desc sl2' : f.k === 'num' ? 'sl' : '', style: f.k === 'desc' ? 'min-width:150px' : f.k === 'remarks' ? 'min-width:160px' : 'min-width:' + (f.tick ? 40 : /^(bs|rcdBs)$/.test(f.k) ? 66 : 52) + 'px', 'data-k': f.k }, i);
       cells[f.k] = td; return td;
     };
+    // v0.51.0: 3-phase cells
+    const phSel = () => h('td', { class: 'ph3', 'data-k': 'ph' }, h('select', { 'aria-label': `Circuit ${c.num} phase`, onchange: (e) => { c.ph = e.target.value; changed(); render(); } }, h('option', { value: '' }, '–'), PHASES.map(([v]) => h('option', { value: v, selected: c.ph === v ? true : null }, v === '3P' ? 'L1-L3' : v))));
+    const phCells = (k) => { if (!on3 || (k !== 'R2' && k !== 'zs')) return null; const key = k === 'R2' ? 'r1r2' : 'zs';
+      return PHS.map((p) => h('td', { class: 'ph3', 'data-k': key + p, style: 'min-width:52px' }, h('input', { value: c[key + p] ?? '', inputmode: 'decimal', disabled: isTP(c) ? null : true, placeholder: isTP(c) ? '' : '–', title: isTP(c) ? '' : 'For a 3-phase circuit (Phase L1-L3)', 'aria-label': `Circuit ${c.num} ${key === 'zs' ? 'Zs' : 'R1+R2'} ${p}`,
+        oninput: (e) => { c[key + p] = e.target.value; if (applyPhaseMax(c, key)) { const el = e.target.closest('tr').querySelector(`td[data-k="${key}"] input`); if (el) el.value = c[key]; } changed(); upd(); } }))); };
     maxCell = h('td', { class: 'calc', title: 'From the BS 7671 tables. Type your own figure to override.' }, h('input', { value: c.maxZsOverride || '', inputmode: 'decimal', 'aria-label': `Circuit ${c.num} maximum Zs (Ω)`, style: 'color:var(--brand);font-weight:600', oninput: (e) => { c.maxZsOverride = e.target.value; changed(); upd(); } }));
-    body.append(td0 = h('tr', { class: isSpare(c) ? 'spare' : '' }, cols.map((f) => [cell(f), f.k === 'bka' ? maxCell : null]),
+    body.append(td0 = h('tr', { class: isSpare(c) ? 'spare' : '' }, cols.map((f) => [cell(f), f.k === 'desc' && on3 ? phSel() : null, f.k === 'bka' ? maxCell : null, phCells(f.k)]),
       h('td', { class: 'act' }, h('button', { title: 'Open', tabindex: -1, onclick: (e) => { saveTableScroll(`${cert.id}/${bi}`, e.currentTarget.closest('.tablewrap')); go(wayHref(cert.id, bi, ci)); } }, '✎'), h('button', { title: 'Copy row', tabindex: -1, onclick: () => { b.circuits.splice(ci + 1, 0, copyCircuit(c, b.circuits.length + 1)); renumberIfSequential(b); changed(); render(); } }, '⧉'), h('button', { title: 'Spare', tabindex: -1, onclick: () => { { const was = isSpare(c); Object.assign(c, makeSpare(c)); descChanged(c, was); } changed(); render(); } }, '∅'), h('button', { title: 'Delete circuit', class: 'del', tabindex: -1, onclick: async () => { if (await askDelete(b, ci)) render(); } }, icon('trash', { size: 16 })))));
     upd();
   });
@@ -865,7 +896,7 @@ export function wayHref(certId, bi, ci) { return `#/cert/${certId}/b/${bi}/c/${c
 function openWayButton(cert, bi, ci, c) {
   return h('button', { type: 'button', class: 'wayopen', title: `Open circuit ${c.num || ci + 1}`, 'aria-label': `Open circuit ${c.num || ci + 1}${c.desc ? ' ' + c.desc : ''}`,
     onclick: (e) => { saveTableScroll(`${cert.id}/${bi}`, e.currentTarget.closest('.tablewrap')); go(wayHref(cert.id, bi, ci)); } },
-    h('span', { class: 'wn' }, c.num || String(ci + 1)), h('span', { class: 'wc', 'aria-hidden': 'true' }, '›'));
+    h('span', { class: 'wn' }, numLabel(cert, cert.boards[bi], c) || String(ci + 1)), h('span', { class: 'wc', 'aria-hidden': 'true' }, '›'));
 }
 
 // ---------- Scan the consumer unit (one or more photos) ----------

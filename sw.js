@@ -5,7 +5,7 @@
 // which is only bumped when one of THEM changes. An app update then downloads about 0.6 MB instead of 6 MB.
 // Shares the mattytattie.github.io origin with Hearth, so it only ever
 // deletes caches whose names start with "sparky-".
-const CACHE = 'sparky-v0.50.1';
+const CACHE = 'sparky-v0.51.0';
 const VENDOR_CACHE = 'sparky-vendor-1';
 const FILES = [
   "./",
@@ -24,6 +24,7 @@ const FILES = [
   "./js/backup.js",
   "./js/boardmain.js",
   "./js/boardrcd.js",
+  "./js/bondsched.js",
   "./js/cables.js",
   "./js/calc.js",
   "./js/calcdc.js",
@@ -101,6 +102,7 @@ const FILES = [
   "./js/testacross.js",
   "./js/testlist.js",
   "./js/theme.js",
+  "./js/threephase.js",
   "./js/ui.js",
   "./js/usecircuit.js",
   "./js/usecore.js",

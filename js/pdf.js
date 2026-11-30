@@ -1,5 +1,7 @@
 import { hasRcd2, rcdCoverText, rcdCoverFull } from './rcdways.js';
 import { pdfFlagsOn } from './certmodel.js';
+import { mainBondRows, mainBondUsed } from './bondsched.js';
+import { boardIs3ph, phaseRows, hasContSheet, contSheetPages, numLabel, isTP, CONT_ROWS_PER_PAGE, PHASE_REMARK } from './threephase.js';
 import { showRcdType } from './rcdtype.js';
 import { drawDiagramPdf, diagramInPdf, sourcesText } from './wiring.js';
 // =====================================================================
@@ -395,6 +397,9 @@ export function scheduleRows(cert, b, flags = false) {
     for (const f of FIELDS) if (autoNA(c, f.k)) r[f.k] = { v: 'N/A', auto: true };
     { const ar = adjRemark(c); if (ar && !String(c.remarks || '').includes(ar)) r.remarks = [String(c.remarks || '').trim().replace(/\.$/, ''), ar].filter(Boolean).join('. '); }
     if (typeof r.rcdType === 'string') r.rcdType = showRcdType(r.rcdType); // v0.35.2: 'A-S' prints 'A S'
+    // v0.51.0: 3-phase board: the circuit number carries its phase (1L1, 4 TP); per-phase readings are on the continuation sheet
+    r.num = numLabel(cert, b, c);
+    if (phaseRows(cert, b).includes(c) && !String(r.remarks || '').includes(PHASE_REMARK)) r.remarks = [String(typeof r.remarks === 'object' ? '' : r.remarks || '').trim().replace(/\.$/, ''), PHASE_REMARK].filter(Boolean).join('. ');
     if (r.type === 'adj') r.type = ''; // v0.20: MPCB/MCCB 'adj' is an app code, not a form Type
     if (flags && !spare) {
       const zs = parseFloat(c.zs);
@@ -434,10 +439,55 @@ function schedules(k, cert, certNo) {
   for (const g of scheduleOrder(cert)) {
     if (g.kind === 'cd') circuitDetailsPage(k, cert, g.b, certNo, g.rows, g.part, g.parts);
     else testResultsPage(k, cert, g.b, certNo, g.rows, g.part, g.parts);
+    if (g.kind === 'tr' && g.part === g.parts) boardContSheet(k, cert, g.b, certNo); // v0.51.0
   }
   bondingSchedule(k, cert, certNo);
   sourcesSheet(k, cert, certNo);
   diagramSheet(k, cert, certNo);
+}
+// v0.51.0: a board's continuation sheet (after its test results): per-phase readings of its
+// 3-phase circuits (the IET schedule has one box each for (R1 + R2) and Zs) and any notes.
+export const boardContCount = (cert) => (cert.boards || []).reduce((a, b) => a + contSheetPages(cert, b), 0);
+function boardContSheet(k, cert, b, certNo) {
+  if (!hasContSheet(cert, b)) return;
+  const ctx = boardCtx(cert, b); const flags = pdfFlagsOn(cert);
+  const rows = phaseRows(cert, b); const pages = contSheetPages(cert, b); let part = 0;
+  const start = () => { k.addPage('l'); part++;
+    contTitle(k, 'SCHEDULE OF TEST RESULTS \u2013 CONTINUATION SHEET', certNo, sheetTag(b, 1, 1) + (pages > 1 ? `   \u00b7   Continuation sheet ${part} of ${pages}` : '') + (boardIs3ph(cert, b) ? `   \u00b7   3-phase board, phase sequence ${b.phaseSeq ? 'confirmed' : 'not confirmed'}` : ''), 'Certificate/Report No.'); k.y += 1; };
+  start();
+  if (rows.length) {
+    k.t('Per-phase test results (3-phase circuits)', k.x0, k.y + 4, { size: 8.5, bold: true }); k.y += 6;
+    const cols = [
+      { k: 'num', label: 'Circuit number', n: 17, w: 12 }, { k: 'desc', label: 'Circuit description', n: 2, w: 60, left: true },
+      { k: 'r1r2L1', label: 'L1', n: 21, w: 14, sub: 1 }, { k: 'r1r2L2', label: 'L2', n: 21, w: 14, sub: 1 }, { k: 'r1r2L3', label: 'L3', n: 21, w: 14, sub: 1 },
+      { k: 'zsL1', label: 'L1', n: 27, w: 14, sub: 1 }, { k: 'zsL2', label: 'L2', n: 27, w: 14, sub: 1 }, { k: 'zsL3', label: 'L3', n: 27, w: 14, sub: 1 },
+      { k: 'maxZs', label: 'Maximum permitted Zs (Ω)', n: 12, w: 18 }, { k: 'remarks', label: 'Remarks', n: 31, w: 50, left: true },
+    ];
+    const groups = [{ label: '(R1 + R2) (Ω) per phase', from: 2, to: 4 }, { label: 'Zs (Ω) measured per phase', from: 5, to: 7 }];
+    const data = rows.map((c) => { const lim = limitZs(c, ctx); const r = { num: numLabel(cert, b, c), desc: c.desc || '', maxZs: String(c.maxZsOverride ?? '').trim() || (lim.value != null ? fmtZs(lim.value) : ''), remarks: c.remarks || '' };
+      for (const p of ['L1', 'L2', 'L3']) { r['r1r2' + p] = c['r1r2' + p] || ''; const z = parseFloat(c['zs' + p]); r['zs' + p] = flags && lim.value != null && !isNaN(z) && z > lim.value ? { v: c['zs' + p], flag: 'red' } : (c['zs' + p] || ''); }
+      return r; });
+    let rest = data;
+    while (rest.length) {
+      const chunk = rest.slice(0, CONT_ROWS_PER_PAGE); rest = rest.slice(CONT_ROWS_PER_PAGE);
+      const { end, rest: over } = tableGrid(k, cols, chunk, { top: k.y, groups, headH: 12, rowH: 6.2, bottom: k.H - 40 });
+      k.y = end + 2; rest = [...over, ...rest];
+      if (rest.length) start();
+    }
+    k.y += k.para('The highest reading of each circuit is entered in columns 21 and 27 of the Schedule of Test Results. A reading above the maximum permitted Zs is shaded red.', k.x0, k.y + 1, k.cw, { size: 6.6, color: GREY }) + 2;
+  }
+  const notes = String(b.contNotes || '').trim();
+  if (notes) {
+    if (k.y + 20 > k.H - 30) start();
+    k.t('Additional remarks', k.x0, k.y + 4, { size: 8.5, bold: true }); k.y += 6;
+    for (const para of notes.split(/\n/)) for (const ln of k.wrap(para || ' ', k.cw - 4, 8.5)) { if (k.y + 4.4 > k.H - 30) { start(); k.t('Additional remarks (continued)', k.x0, k.y + 4, { size: 8.5, bold: true }); k.y += 6; } k.t(ln, k.x0 + 2, k.y + 3.6, { size: 8.5, color: VALUE }); k.y += 4.2; }
+    k.y += 2;
+  }
+  const same = cert.type === 'EIC' && yes((cert.eic || {}).samePerson); const SG = cert.sigs || {};
+  const s = (same ? SG.designer : SG.inspector) || SG.inspector || SG.designer || {};
+  const PP = cert.people || {}; const tb = ((same ? PP.designer : PP.inspector) || PP.inspector || {}).name || '';
+  k.y = Math.max(k.y + 2, k.y); k.field('Tested by name (Capitals):', tb.toUpperCase(), k.x0, k.y + 4, 110);
+  sig(k, k.x0 + 120, k.y + 4, 80, s); k.field('Date:', fmtDate(s.date), k.x0 + 205, k.y + 4, 40); k.y += 8;
 }
 // v0.38 (prototype): single-line wiring diagram, after the schedules.
 export function diagramSheet(k, cert, certNo, force = false) {
@@ -481,39 +531,61 @@ function titleBlock(k, cert, certNo, n, of) {
 // a continuation sheet after the test results (certificate number and
 // page X of Y on every page). Printed only when something is recorded.
 export const bondRows = (cert) => (cert.bondingNA ? [] : (cert.bonding || []).filter((b) => b && (b.location || b.parts || b.reading)));
-function bondingSchedule(k, cert, certNo) {
-  const list = bondRows(cert); if (!list.length) return;
-  const cols = [['No.', 10], ['Location', 34], ['Parts bonded (extraneous / exposed-conductive-parts)', 74], ['Conductor csa (mm²)', 18], ['Material', 18], ['Continuity (Ω)', 18], ['Verified', 18]];
-  const W = cols.reduce((a, c) => a + c[1], 0);
-  let part = 0;
-  const start = () => {
-    k.addPage('p'); part++;
-    contTitle(k, 'SCHEDULE OF SUPPLEMENTARY BONDING', certNo, 'Continuation sheet' + (part > 1 ? ` ${part}` : '') + ' · Regulation 415.2 and Part 7 (e.g. Section 701)');
-    const y = k.y; const sc = k.cw / W; let x = k.x0;
-    k.rect(k.x0, y, k.cw, 9, { lw: 0.35, color: INK, fill: [238, 238, 238] });
-    cols.forEach(([lab, w]) => { const ls = k.wrap(lab, w * sc - 2, 6.8, true); ls.slice(0, 2).forEach((s, j) => k.t(s, x + (w * sc) / 2, y + 3.8 + j * 2.9 - (ls.length > 1 ? 0.9 : -0.6), { size: 6.8, bold: true, align: 'center' })); if (x > k.x0) k.line(x, y, x, y + 9, { w: 0.2 }); x += w * sc; });
-    k.y = y + 9;
-  };
-  start();
-  const sc = k.cw / W;
-  list.forEach((b, i) => {
-    const vals = [String(i + 1), b.location || '', b.parts || '', b.csa || '', b.material || '', b.reading || '', b.verified ? '✓' : ''];
-    const wrapped = vals.map((v, j) => (j === 1 || j === 2 ? k.wrap(v, cols[j][1] * sc - 2.4, 8) : [v]));
+// v0.51.0: the main protective bonding goes on the same schedule when where-connected / readings are
+// recorded (bondsched.js). Then the sheet is the SCHEDULE OF PROTECTIVE BONDING, in two parts.
+export const BOND_ROWS_PER_PAGE = 22;
+export const bondSheetCount = (cert) => { const m = mainBondUsed(cert) ? mainBondRows(cert).length + 3 : 0; const n = bondRows(cert).length; return m || n ? Math.max(1, Math.ceil((m + n + (m && n ? 2 : 0)) / BOND_ROWS_PER_PAGE)) : 0; };
+// A bordered table on a portrait page; starts a new page (start()) when a row won't fit.
+function bondTable(k, cols, rows, { start, centre = [], tick = [] }) {
+  const W = cols.reduce((a, c) => a + c[1], 0); const sc = k.cw / W;
+  const lines = cols.map(([lab, w]) => k.wrap(lab, w * sc - 2, 6.8, true)); const nl = Math.max(...lines.map((l) => l.length)); const hh = Math.max(9, 3.2 + nl * 2.9);
+  const headRow = () => { const y = k.y; let x = k.x0;
+    k.rect(k.x0, y, k.cw, hh, { lw: 0.35, color: INK, fill: [238, 238, 238] });
+    cols.forEach(([, w], i) => { const ls = lines[i]; const y1 = y + hh / 2 - (ls.length * 2.9) / 2 + 2.2; ls.forEach((s, j) => k.t(s, x + (w * sc) / 2, y1 + j * 2.9, { size: 6.8, bold: true, align: 'center' })); if (x > k.x0) k.line(x, y, x, y + hh, { w: 0.2 }); x += w * sc; });
+    k.y = y + hh; };
+  headRow();
+  rows.forEach((vals) => {
+    const wrapped = vals.map((v, j) => (centre.includes(j) || tick.includes(j) ? [String(v ?? '')] : k.wrap(String(v ?? ''), cols[j][1] * sc - 2.4, 8)));
     const h = Math.max(7, Math.max(...wrapped.map((l) => l.length)) * 3.6 + 2.6);
-    if (k.y + h > k.H - 22) start();
+    if (k.y + h > k.H - 22) { start(true); headRow(); }
     k.rect(k.x0, k.y, k.cw, h, { lw: 0.2 });
     let x = k.x0;
     cols.forEach(([, w], j) => {
       const ww = w * sc; if (j) k.line(x, k.y, x, k.y + h, { w: 0.2 });
-      if (j === 6) k.mark(vals[6], x + ww / 2, k.y + 4.6, { size: 8 });
-      else if (j === 1 || j === 2) wrapped[j].forEach((s, n) => k.t(s, x + 1.2, k.y + 4.6 + n * 3.6, { size: 8, color: VALUE }));
-      else k.t(vals[j], x + ww / 2, k.y + 4.6, { size: 8, color: VALUE, align: 'center', maxW: ww - 2 });
+      const v = vals[j];
+      if (tick.includes(j)) k.mark(v, x + ww / 2, k.y + 4.6, { size: 8 });
+      else if (centre.includes(j)) k.t(String(v ?? ''), x + ww / 2, k.y + 4.6, { size: 8, color: VALUE, align: 'center', maxW: ww - 2 });
+      else wrapped[j].forEach((s, n) => k.t(s, x + 1.2, k.y + 4.6 + n * 3.6, { size: 8, color: VALUE }));
       x += ww;
     });
     k.y += h;
   });
-  k.y += 3;
-  k.y += k.para('Supplementary bonding conductors: minimum csa per Regulation 544.2 (2.5 mm² copper with mechanical protection, otherwise 4 mm²). Resistance R between simultaneously accessible parts must satisfy Regulation 415.2.2: R ≤ 50 V / Ia (for RCD-protected circuits, Ia = IΔn).', k.x0, k.y + 2, k.cw, { size: 6.6, color: GREY });
+}
+function bondingSchedule(k, cert, certNo) {
+  const list = bondRows(cert); const main = mainBondUsed(cert) ? mainBondRows(cert) : [];
+  if (!list.length && !main.length) return;
+  const title = main.length ? 'SCHEDULE OF PROTECTIVE BONDING' : 'SCHEDULE OF SUPPLEMENTARY BONDING';
+  const tag = main.length ? 'Main protective bonding (Section J, Regulations 411.3.1.2 and 544.1) and supplementary bonding (Regulation 415.2, Part 7)' : 'Regulation 415.2 and Part 7 (e.g. Section 701)';
+  let part = 0;
+  const start = (cont = false) => { k.addPage('p'); part++; contTitle(k, title + (cont ? ' (continued)' : ''), certNo, 'Continuation sheet' + (part > 1 ? ` ${part}` : '') + ' \u00b7 ' + tag); };
+  start();
+  const sub = (s) => { if (k.y + 20 > k.H - 34) start(true); k.t(s, k.x0, k.y + 4, { size: 8.5, bold: true }); k.y += 6; };
+  if (main.length) {
+    sub('Main protective bonding conductors');
+    bondTable(k, [['No.', 10], ['Bonded to', 40], ['Location of the connection', 64], ['Material', 20], ['csa (mm²)', 16], ['Continuity (Ω)', 20], ['Connection / continuity verified', 20]],
+      main.map((r, i) => [String(i + 1), r.name, r.loc, r.material, r.csa, r.r, r.ok ? '✓' : '']), { start, centre: [0, 4, 5], tick: [6] });
+    k.y += 2;
+    k.y += k.para('Main protective bonding conductors: csa per Regulation 544.1.1 (Table 54.8 for PME supplies). Connections to extraneous-conductive-parts as near as practicable to their point of entry (Regulation 544.1.2), with a BS 951 label at each (Regulation 514.13.1).', k.x0, k.y + 2, k.cw, { size: 6.6, color: GREY });
+    k.y += 4;
+  }
+  if (list.length || main.length) {
+    if (main.length) sub('Supplementary protective bonding');
+    if (list.length) bondTable(k, [['No.', 10], ['Location', 34], ['Parts bonded (extraneous / exposed-conductive-parts)', 74], ['Conductor csa (mm²)', 18], ['Material', 18], ['Continuity (Ω)', 18], ['Verified', 18]],
+      list.map((b, i) => [String(i + 1), b.location || '', b.parts || '', b.csa || '', b.material || '', b.reading || '', b.verified ? '✓' : '']), { start, centre: [0, 3, 4, 5], tick: [6] });
+    else k.t(cert.bondingNA ? 'N/A \u2013 no supplementary bonding installed or needed.' : 'None recorded.', k.x0 + 2, k.y + 3, { size: 8, color: AUTO_GREY }), k.y += 6;
+    k.y += 3;
+    k.y += k.para('Supplementary bonding conductors: minimum csa per Regulation 544.2 (2.5 mm² copper with mechanical protection, otherwise 4 mm²). Resistance R between simultaneously accessible parts must satisfy Regulation 415.2.2: R ≤ 50 V / Ia (for RCD-protected circuits, Ia = IΔn).', k.x0, k.y + 2, k.cw, { size: 6.6, color: GREY });
+  }
   const s = (cert.sigs || {}).inspector || (cert.sigs || {}).designer || {};
   const nm = ((cert.people && (cert.people.inspector || cert.people.designer)) || {}).name || '';
   k.y += 4;
@@ -556,8 +628,8 @@ function sourcesSheet(k, cert, certNo) {
     }
   });
 }
-const contSheets = (cert) => (cert.extraSheets || 0) + (bondRows(cert).length ? Math.ceil(bondRows(cert).length / 25) : 0) + sourceSheetCount(cert);
-const contWhat = (cert, iCont = 0) => { const w = [iCont ? 'Section I comments' : '', bondRows(cert).length ? 'supplementary bonding' : '', sourceRows(cert).length ? 'other sources of supply' : ''].filter(Boolean); return w.length ? ` (incl. ${w.join(' and ')})` : ''; };
+const contSheets = (cert) => (cert.extraSheets || 0) + bondSheetCount(cert) + sourceSheetCount(cert) + boardContCount(cert);
+const contWhat = (cert, iCont = 0) => { const w = [iCont ? 'Section I comments' : '', mainBondUsed(cert) ? 'bonding' : bondRows(cert).length ? 'supplementary bonding' : '', sourceRows(cert).length ? 'other sources of supply' : '', boardContCount(cert) ? 'test results' : ''].filter(Boolean); return w.length ? ` (incl. ${w.length > 1 ? w.slice(0, -1).join(', ') + ' and ' + w[w.length - 1] : w[0]})` : ''; };
 
 // v0.33: a paragraph with **bold** parts, wrapped word by word. Returns its height.
 function richPara(k, text, x, y, w, size) {

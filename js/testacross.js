@@ -10,6 +10,7 @@ import { rcdGroups, commonTime, planRcdTime, applyRcdTime, undoRcdTime } from '.
 import { route, page, go, notFound } from './app.js';
 import { openCert, changed } from './state.js';
 import { FIELD, autoNA } from './templates.js';
+import { numLabel } from './threephase.js';
 import { checkCircuit, limitZs, boardCtx, fmtZs } from './checks.js';
 import { TEST_STEPS, stepById, prevStep, nextStep, rowMode, quickFor, progress, fillEmpty } from './testlist.js';
 
@@ -27,7 +28,7 @@ route(/^\/cert\/([^/]+)\/b\/(\d+)\/t\/([a-z0-9]+)$/, async (id, bi, tid) => {
   const drawList = () => fill(list, b.circuits.length ? b.circuits.map((c, ci) => row(c, ci)) : h('div', { class: 'empty' }, 'No circuits on this board yet.'));
   function row(c, ci) {
     const m = rowMode(c, step.id);
-    const head = h('a', { class: 'thd', href: `${base}/c/${ci}`, title: 'Open the full circuit page' }, h('span', { class: 'no' }, c.num || ci + 1), h('span', { class: 'ds' }, c.desc || 'No description'), h('span', { class: 'go' }, '›'));
+    const head = h('a', { class: 'thd', href: `${base}/c/${ci}`, title: 'Open the full circuit page' }, h('span', { class: 'no' }, numLabel(cert, b, c) || ci + 1), h('span', { class: 'ds' }, c.desc || 'No description'), h('span', { class: 'go' }, '›'));
     if (m.mode === 'skip') return h('div', { class: 'trow skip' }, head, h('div', { class: 'note' }, m.why + ' \u00b7 nothing to enter'));
     const flagEls = {}; const inputs = {};
     const lim = step.id === 'zs' ? h('div', { class: 'note tlim' }) : null;

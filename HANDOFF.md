@@ -1,6 +1,6 @@
 # Handoff notes
 
-Status: live is still **v0.50.0 beta** (https://mattytattie.github.io/sparky/, main 966def1, pushed 23 Nov 2026 21:49 GMT; live sw.js serves sparky-v0.50.0 from 21:49:57 GMT). **v0.50.1 is built locally, not live** (30 Nov 2026; screenshots for Matthew first — do not push until he says go live). Previous live: v0.49.0 (main 25c4d36, live 19 Nov 2026 ~21:20 GMT). Android: last published APK is still Zs Pro v5 (0.45.0) at https://github.com/MattyTattie/sparky/releases/download/app-v5/ZsPro-0.45.0.apk. The app is called Zs Pro; repo, data keys, cache prefix and Android package still say sparky on purpose (see RENAME.md).
+Status: live is **v0.50.1 beta** (https://mattytattie.github.io/sparky/, commit 7b8015d, live 30 Nov 2026 14:04 GMT). **v0.51.0 is built locally, not live** (30 Nov 2026: bonding schedule, board continuation sheet, 3-phase columns, Android v6 APK built). Do not push until Matthew says go live. Android: last published APK is still Zs Pro v5 (0.45.0) at https://github.com/MattyTattie/sparky/releases/download/app-v5/ZsPro-0.45.0.apk; v6 (0.51.0) is built, not released. The app is called Zs Pro; repo, data keys, cache prefix and Android package still say sparky on purpose (see RENAME.md).
 Run the tests with `node --test tests/*.test.mjs tests/*.test.js` (plain `node --test tests/` doesn't work on Node 24). PDF tests find jsPDF's Node build through tests/jspdf-node.cjs; if it's missing it runs tests/setup-jspdf.sh (npm, into tests/.jspdf, git-ignored).
 
 Open points
@@ -17,9 +17,8 @@ Open points
 - OCR: tested on a real two-row FuseBox RCBO board (see v0.2 below). The right-hand end of a
   row (glare/angle) still often needs typing; those ways are flagged "check".
 - Voice entry needs Chrome's online speech service on most Android phones.
-- Not built yet: a separate bonding schedule, the electrical installation
-  "continuation sheet", multi-phase (3-phase) columns beyond the single Zs/IR values,
-  emailing straight from the app (deliberately left out: you share the PDF yourself).
+- Not built yet: emailing straight from the app (deliberately left out: you share the PDF yourself).
+  (Bonding schedule, board continuation sheet and 3-phase columns: built in v0.51.0.)
 
 ## v0.2 (board scanner fix)
 - Scanner rewritten (js/ocr.js, js/cuscan.js, scan screen in js/schedule.js):
@@ -772,3 +771,12 @@ Two fixes from the 27 Nov 2026 read-only review (NIGGLES "Next update"). Evidenc
 
 ## v0.50.1 LIVE (30 Nov 2026 14:04 GMT, commit 7b8015d)
 Ring only when ticked or r1/rn/r2 filled; TT max Zs = 50 V / IΔn for any IΔn. Live check: 122/122 files match, version 0.50.1 shown, cache sparky-v0.50.1, 0 console errors.
+
+## v0.51.0 beta (BUILT LOCALLY 30 Nov 2026, not live; wait for Matthew to say go live)
+From Matthew 30 Nov "Yes everything" (the usage-hour list). Evidence: /workspace/polish-review/zspro-v0510/.
+- Bonding schedule (js/bondsched.js). Section "Bonding schedule" (id still `bonding`) now has Main protective bonding at the top: one card per service ticked in section J (water, gas, oil, structural steel, lightning, other), with where it connects, continuity (Ω) and its own verified tick. Material and csa come from section J. Optional `cert.mainBond = { Water: { loc, r, ok }, ... }`. When any location or reading is filled, the PDF sheet becomes SCHEDULE OF PROTECTIVE BONDING (main table, then supplementary). Supplementary-only keeps the old SCHEDULE OF SUPPLEMENTARY BONDING sheet. The IET A4:2026 forms have no general bonding schedule (only the medical-location one on p21), so it's a continuation sheet listed in Section J/H.
+- Board continuation sheet: optional `board.contNotes`. It prints SCHEDULE OF TEST RESULTS – CONTINUATION SHEET after that board's test results, with per-phase readings of its 3-phase circuits and the notes. The Section J/H count includes it ("incl. bonding and test results").
+- 3-phase (js/threephase.js). Optional `board.threePhase` (unset = on when supply is 3-phase), `circuit.ph` (L1/L2/L3/3P) and `circuit.r1r2L1..3` / `zsL1..3`. The circuit page has phase chips, plus per-phase (R1+R2) and Zs for a 3P circuit; the highest fills the form's col 21/27. The landscape table gets Phase + per-phase columns. The number prints as 1L1 / 4 TP on cards, the table, the test-across list and the PDFs (number as typed is kept). "Copy to next way" moves L1→L2→L3. Copies and new-job copies clear per-phase readings. The IET schedule itself has no per-phase columns (only "Phase sequence" confirmed), so per-phase readings go on the continuation sheet.
+- Not changed: DB name, section ids, sync v3, backup v1 (all new fields optional). Not done: phase labels in Check certificate messages and on the wiring diagram (they still say "circuit 4").
+- Tests: full suite 770/770 (new tests/v510.test.mjs + tests/sample510.mjs). Fixed old ring-diagram test fixtures (v4305) that relied on the description guess removed in v0.50.1, and widened the version regexes. Smoke: 44 routes at 390, 0 errors, no sideways scroll. PDF builds in the browser. Backup: old-format, v0.49 and a v0.51.0 export (round trip keeps mainBond / ph / zsL2 / contNotes) all load. pdf_overlap 0 on EIC and EICR 3-phase samples.
+- Android v6: /workspace/sparky-android/output/ZsPro-0.51.0.apk (copy in polish-review/zspro-v0510/apk/), versionCode 6, same package and key. Not released. See sparky-android/BUILD-NOTES.txt.

@@ -1,5 +1,12 @@
 # Sparky — niggles and update lists
 
+## v0.51.0 — BUILT LOCALLY 30 Nov 2026 (not live; screenshots in /workspace/polish-review/zspro-v0510/for-matthew/)
+- [BUILT] Bonding schedule: main protective bonding per service (where connected, Ω, verified) plus supplementary, on one SCHEDULE OF PROTECTIVE BONDING sheet.
+- [BUILT] Board continuation sheet after the test results (per-phase readings and notes).
+- [BUILT] 3-phase: board tick, circuit phase L1/L2/L3/3-phase, per-phase (R1+R2) and Zs, table columns, 1L1 / 4 TP numbering.
+- [BUILT] Android v6 APK (0.51.0), same key, not released.
+- Later maybe: phase labels in Check certificate messages and on the wiring diagram; a load-per-phase balance line.
+
 ## LIVE in v0.50.1 (7b8015d, live 30 Nov 2026 14:04 GMT; 122/122 files match, live smoke 0 errors) — Next update (added 27 Nov 2026 from read-only review of live v0.50.0; Matthew said "add to the list") — BUILT LOCALLY in v0.50.1 (not live; screenshots in /workspace/polish-review/zspro-v0501/for-matthew/)
 - [BUILT locally v0.50.1, not live] MEDIUM — **Ring guess from description**: 32 A on 2.5 mm² method C named like "Kitchen sockets" with "Ring final circuit" NOT ticked is still treated as a ring and passes (433.1.204). Should only treat as ring when Ring is ticked (or r1/rn/r2 filled); otherwise 32 A > 27 A red (433.1.1). Now only a ticked Ring final (or filled r1/rn/r2) counts, everywhere: circuit page, Check certificate, schedule, PDFs, r1/rn/r2 N/A auto-fill, diagram. Descriptions such as "sockets" or "ring" are not guessed from. Tick off is definitive.
 - [BUILT locally v0.50.1, not live] MEDIUM — **TT max Zs for any IΔn**: Table 41.5 only wired for 30/100/300/500 mA; other sizes (e.g. 10 mA RCBO) fall back to MCB tables and go wrongly red. Use 50 V ÷ IΔn for any IΔn. `rcdMaxZs` in limits.js: tabulated sizes stay 1667/500/167/100 Ω; 10 mA is 5000 Ω. limitZs / check / schedule / PDF all follow. A 10 mA RCBO on TT with Zs 200 Ω passes, with no "needs an RCD" message.

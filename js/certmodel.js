@@ -102,10 +102,11 @@ export function copyCertForJob(src, { job = {}, customer = {}, number = '' } = {
   c.client = { name: customer.name || '', address: [customer.address, customer.postcode].filter(Boolean).join(', '), email: customer.email || '' };
   c.install.address = job.siteAddress || customer.address || ''; c.install.postcode = job.sitePostcode || customer.postcode || '';
   c.supply.ipf = ''; c.supply.ze = ''; c.photoIds = []; c.observations = [];
-  const clear = (ci) => { for (const k of ['r1', 'rn', 'r2', 'r1r2', 'R2', 'irLL', 'irLE', 'pol', 'zs', 'rcdMs', 'rcdBtn', 'afddBtn']) if (ci[k] !== 'N/A') ci[k] = ''; };
+  const clear = (ci) => { for (const k of ['r1', 'rn', 'r2', 'r1r2', 'R2', 'irLL', 'irLE', 'pol', 'zs', 'rcdMs', 'rcdBtn', 'afddBtn']) if (ci[k] !== 'N/A') ci[k] = ''; for (const k of ['r1r2L1', 'r1r2L2', 'r1r2L3', 'zsL1', 'zsL2', 'zsL3']) if (ci[k] != null && ci[k] !== 'N/A') ci[k] = ''; };
   for (const b of c.boards || []) { b.zdb = ''; b.ipf = ''; for (const ci of b.circuits) clear(ci); }
   if (c.mw && c.mw.circuit) clear(c.mw.circuit);
   for (const k of Object.keys(c.inspections || {})) c.inspections[k] = '';
+  if (c.mainBond && typeof c.mainBond === 'object') for (const o of Object.values(c.mainBond)) if (o && typeof o === 'object') o.r = ''; // v0.51.0: readings cleared, where it connects kept
   return c;
 }
 
@@ -218,7 +219,7 @@ export function sectionsFor(type) {
     { id: 'inspections', title: 'Schedule of inspections', form: 'H', special: 'inspections' },
     { id: 'comments', title: 'Comments on existing installation', form: 'I', fields: [f('comments', 'Comments (see Regulation 644.1.2)', 'area', { opt: true, placeholder: (c) => (isNewInstall(c) ? SECTION_I_NA : ''), hint: (c) => (isNewInstall(c) ? 'New installation: leave blank and the certificate prints \u201cN/A \u2013 new installation\u201d. Describe the work in Section B, Description and extent of the installation.' : '') })] },
     { id: 'boards', title: 'Circuits and test results', form: 'Schedules', special: 'boards' },
-    { id: 'bonding', title: 'Supplementary bonding', form: 'Schedule', special: 'bonding' },
+    { id: 'bonding', title: 'Bonding schedule', form: 'Schedule', special: 'bonding' },
     { id: 'sign', title: 'Sign', form: 'C', special: 'sign' },
   ];
   if (type === 'EICR') return [
@@ -246,7 +247,7 @@ export function sectionsFor(type) {
     { ...SUPPLY, form: 'I' }, { ...PARTS, form: 'J' },
     { id: 'inspections', title: 'Schedule of inspection', form: 'Schedule', special: 'inspections' },
     { id: 'boards', title: 'Circuits and test results', form: 'Schedules', special: 'boards' },
-    { id: 'bonding', title: 'Supplementary bonding', form: 'Schedule', special: 'bonding' },
+    { id: 'bonding', title: 'Bonding schedule', form: 'Schedule', special: 'bonding' },
     { id: 'sign', title: 'Declaration and sign', form: 'G', special: 'sign', fields: [
       f('people.inspector.name', 'Inspected and tested by'), f('people.inspector.for', 'For/on behalf of'), f('people.inspector.position', 'Position'), f('people.inspector.address', 'Address', 'area'),
       f('eicr.authoriser.name', 'Report authorised for issue by'), f('eicr.authoriser.for', 'For/on behalf of'), f('eicr.authoriser.position', 'Position'),
@@ -276,6 +277,8 @@ export function sectionsFor(type) {
 // v0.5: supplementary bonding (optional, so older certificates and backups
 // still load): cert.bonding = [{ id, location, parts, csa, material, reading, verified }],
 // cert.bondingNA = true when none is installed/needed.
+// v0.51.0: main bonding details on the bonding schedule (see bondsched.js): anything recorded counts.
+export const mainBondFilled = (cert) => Object.values((cert && cert.mainBond) || {}).some((o) => o && (filled(o.loc) || filled(o.r)));
 export const blankBond = (id = '') => ({ id, location: '', parts: '', csa: '4', material: 'Copper', reading: '', verified: false });
 export const BOND_LOCATIONS = ['Bathroom', 'Shower room', 'En-suite', 'Kitchen', 'Utility room', 'Boiler / airing cupboard', 'Swimming pool / hot tub', 'Sauna', 'Agricultural building', 'Other'];
 export const BOND_PARTS = ['Hot and cold water pipes', 'Central heating pipes', 'Radiator / towel rail', 'Metal bath / shower tray', 'Waste pipe (metal)', 'CPCs of circuits in the location', 'Structural steel', 'Gas pipe'];
@@ -309,7 +312,7 @@ export function sectionDone(cert, s) {
   if (s.special === 'inspections') { const v = Object.values(cert.inspections || {}); return v.length && v.every(Boolean); }
   if (s.special === 'boards') return (cert.boards || []).some((b) => b.circuits.length) && cert.boards.every((b) => b.circuits.length && b.circuits.every((c) => isSpareCircuit(c) || c.zs)); // v0.47.0: a board with no circuits yet isn't done
   if (s.special === 'observations') return true;
-  if (s.special === 'bonding') return Boolean(cert.bondingNA || (cert.bonding || []).length || cert.status === 'issued');
+  if (s.special === 'bonding') return Boolean(cert.bondingNA || (cert.bonding || []).length || cert.status === 'issued' || mainBondFilled(cert));
   if (s.special === 'sign') return Boolean(cert.sigs && Object.values(cert.sigs).some((x) => x && x.img));
   if (s.special === 'mwcircuit') return Boolean(cert.mw.circuit.desc && cert.mw.circuit.zs) && neededFields(cert, s).every((x) => filled(get(cert, x.k)));
   if (s.id === 'parts') { // a ticked service needs a size (its own, or the main bonding csa)

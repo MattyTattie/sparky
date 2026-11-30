@@ -18,8 +18,8 @@ const kitchen = (x = {}) => ({
 });
 
 test('v0.50.1 version and cache', () => {
-  assert.match(read('js/config.js'), /APP_VERSION = '0\.50\.1 beta'/);
-  assert.match(read('sw.js'), /const CACHE = 'sparky-v0\.50\.1'/);
+  assert.match(read('js/config.js'), /APP_VERSION = '0\.5\d\.\d beta'/);
+  assert.match(read('sw.js'), /const CACHE = 'sparky-v0\.5\d\.\d'/);
 });
 
 test('ring: 32 A on 2.5 mm² method C named Kitchen sockets is a radial until the tick (or r1/rn/r2)', () => {

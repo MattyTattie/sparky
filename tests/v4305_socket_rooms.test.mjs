@@ -3,7 +3,7 @@ import test from 'node:test'; import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import * as W from '../js/wiring.js';
 const ui = readFileSync(new URL('../js/certui.js', import.meta.url), 'utf8');
-const ring = { num: '1', desc: 'Ring kitchen', device: 'mcb', type: 'B', rating: '32', live: '2.5', cpc: '1.5', points: '7',
+const ring = { num: '1', desc: 'Ring kitchen', ring: true, device: 'mcb', type: 'B', rating: '32', live: '2.5', cpc: '1.5', points: '7',
   diagram: { roomList: [{ name: 'Kitchen', sockets: 3, spurs: 1, spurKind: 'fcu' }, { name: 'Outside', sockets: 2, spurs: 1 }] } };
 const lay = (c) => W.layout(W.diagramModel({ type: 'EIC', boards: [{ id: 'b', ref: 'DB1', circuits: [c] }] }), { W: 380, font: 12, screen: true });
 const txt = (L) => L.blocks.flatMap((b) => b.shapes.filter((z) => z.t === 'text').map((z) => z.txt));
@@ -43,7 +43,7 @@ test('ring finals are a hairpin: two legs out of the breaker, sockets between, j
       assert.ok(sh.some((z) => z.t === 'line' && z.x1 === z.x2 && Math.abs(Math.min(z.y1, z.y2) - (dev.y + dev.h)) < 0.5 && z.x1 > dev.x && z.x1 < dev.x + dev.w), 'leg B leaves the breaker'); }
 });
 test('a radial has no second leg', () => {
-  const L = lay({ ...ring, desc: 'Radial sockets', rating: '20', live: '2.5', diagram: undefined, points: '4' }); const sh = L.blocks.flatMap((b) => b.shapes);
+  const L = lay({ ...ring, ring: false, desc: 'Radial sockets', rating: '20', live: '2.5', diagram: undefined, points: '4' }); const sh = L.blocks.flatMap((b) => b.shapes);
   const dev = sh.find((z) => z.t === 'rect' && z.h > 20 && z.w < 80 && z.x < 60);
   assert.ok(!sh.some((z) => z.t === 'line' && z.x1 === z.x2 && Math.abs(Math.min(z.y1, z.y2) - (dev.y + dev.h)) < 0.5 && z.x1 > dev.x && z.x1 < dev.x + dev.w));
 });

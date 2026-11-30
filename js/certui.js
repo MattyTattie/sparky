@@ -9,6 +9,8 @@ import { h, fill, toast, modal, confirmBox, fmtDate, shareOrDownload, blobToData
 import { route, page, go, render, notFound, setTopBar } from './app.js';
 import { S, openCert, changed, flush, getProfile, defaultInstruments, defaultInstrumentIds, getInstruments, instrumentsFor, instrumentText, calibrationWarnings, INSTRUMENT_KINDS, saveSetting } from './state.js';
 import { calDateFields, CAL_DATE_WARN } from './instruments.js';
+import { mainBondRows, setMainBond, MAIN_BOND_HIGH } from './bondsched.js';
+import { bondNone } from './certmodel.js';
 import { screenSections, countsToward, pdfFlagsOn, formRef, fillPeopleBlanks } from './certmodel.js';
 import { TYPES, newCert, sectionsFor, sectionDone, sectionProgress, missingFields, visible, get, set, eicrOverall, blankBond, BOND_LOCATIONS, BOND_PARTS, SOURCE_TYPES, blankSource, sourcesMissing, isNewInstall } from './certmodel.js';
 import { INTAKE_NOTE_10, INTAKE_NOTES, INTAKE_NOTIFIED, migrateIntake, EIC_ITEMS, EIC_OUTCOMES, EICR_ITEMS, EICR_OUTCOMES, CODE_TEXT, OBSERVATIONS, OBS_CATS, EIC_HELP, EICR_HELP } from './inspections.js';
@@ -752,7 +754,7 @@ export function stateLine(cert, s) {
     const empty = bs.filter((b) => !b.circuits.length).map((b) => b.ref || 'DB'); if (empty.length && !miss.length) return ['info', `Still to fill in: the circuits on ${list(empty)}.`];
     return ['info', `Still to fill in: ${miss.join('; ')}.`];
   }
-  if (s.special === 'bonding') return ['info', 'Still to fill in: add the supplementary bonding, or tick N/A.'];
+  if (s.special === 'bonding') return ['info', 'Still to fill in: add the bonding, or tick N/A if there\u2019s no supplementary bonding.'];
   if (s.special === 'sign') return ['info', 'Still to fill in: a signature.'];
   if (s.special === 'mwcircuit') { const c = cert.mw.circuit; const m = [!c.desc && 'circuit description', !c.zs && 'Zs', ...missingFields(cert, { ...s, special: null }).map((x) => x.label)].filter(Boolean); return ['info', `Still to fill in: ${list(m)}.`]; }
   const miss = missingFields(cert, s);
@@ -883,12 +885,35 @@ function bondingSection(cert, redraw) {
       h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: !!o.verified, onchange: (e) => { o.verified = e.target.checked; changed(); } }), 'Connection / continuity verified'));
   };
   return h('div', {},
-    h('p', { class: 'note' }, 'Record supplementary protective bonding (Regulation 415.2 / Section 701). It prints on its own schedule after the test results, with the certificate number on every page.'),
+    mainBondCard(cert, redraw),
+    h('h3', { class: 'fhead' }, 'Supplementary bonding'),
+    h('p', { class: 'note' }, 'Record supplementary protective bonding (Regulation 415.2 / Section 701). It prints on the bonding schedule after the test results, with the certificate number on every page.'),
     h('label', { class: 'check card' }, h('input', { type: 'checkbox', checked: !!cert.bondingNA, onchange: (e) => { cert.bondingNA = e.target.checked; changed(); redraw(); } }), 'No supplementary bonding installed / needed (prints N/A)'),
     cert.bondingNA ? null : [
       list.length ? list.map(card) : emptyState('link', 'No supplementary bonding recorded yet.', h('button', { class: 'btn primary', onclick: () => { list.push(blankBond(db.newId())); changed(); redraw(); } }, '+ Add bonding')),
       list.length ? h('div', { class: 'btns full' }, h('button', { class: 'btn primary', onclick: () => { list.push({ ...blankBond(db.newId()), location: (list[list.length - 1] || {}).location || '' }); changed(); redraw(); } }, '+ Add another')) : null,
       h('p', { class: 'note' }, 'Limit for RCD-protected circuits (415.2.2): R ≤ 50 V ÷ IΔn, e.g. 1667 Ω for 30 mA. In practice a sound bond reads a few hundredths of an ohm.')]);
+}
+
+// v0.51.0: main protective bonding on the bonding schedule: each service ticked in section J, where it
+// connects, its reading and its own verified tick. Material and size come from section J.
+function mainBondCard(cert, redraw) {
+  const rows = mainBondRows(cert); const partsHref = `#/cert/${cert.id}/s/parts`;
+  const head = h('h3', { class: 'fhead' }, 'Main protective bonding');
+  if (bondNone(cert)) return h('div', {}, head, h('p', { class: 'note' }, 'Section J says no main bonding is needed, so the schedule lists supplementary bonding only.'));
+  if (!rows.length) return h('div', {}, head, h('div', { class: 'notice info' }, 'Tick the services you\u2019ve bonded (water, gas, oil, structural steel, other) in ', h('a', { href: partsHref }, 'Earthing, bonding and main switch'), ' and they\u2019ll be listed here.'));
+  const card = (r) => {
+    const v = parseFloat(r.r);
+    return h('div', { class: 'card mainbond' },
+      h('div', { class: 'cardhd' }, h('b', {}, r.name), h('span', { class: 'note' }, [r.material, r.csa ? r.csa + ' mm\u00b2' : 'no size yet'].filter(Boolean).join(' \u00b7 '))),
+      h('label', { class: 'f' }, h('span', {}, 'Where it\u2019s connected (optional)'), h('input', { value: r.loc, placeholder: 'e.g. Under the kitchen sink, within 600 mm of the meter', oninput: (e) => { setMainBond(cert, r.svc, 'loc', e.target.value); changed(); } })),
+      h('label', { class: 'f' }, h('span', {}, 'Continuity (\u03a9, optional)'), h('input', { value: r.r, inputmode: 'decimal', placeholder: 'e.g. 0.02', oninput: (e) => { setMainBond(cert, r.svc, 'r', e.target.value); changed(); }, onchange: () => redraw() })),
+      h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: !!r.ok, onchange: (e) => { setMainBond(cert, r.svc, 'ok', e.target.checked); changed(); } }), 'Connection / continuity verified'),
+      !isNaN(v) && v > MAIN_BOND_HIGH ? h('div', { class: 'notice amber' }, `${v} \u03a9 is high for a main bond. A sound one reads a few hundredths of an ohm: check the clamp, the label and the joints.`) : null);
+  };
+  return h('div', {}, head,
+    h('p', { class: 'note' }, 'From section J. Add where each one connects and its reading if you want them on the bonding schedule; leave them blank and section J is enough.'),
+    rows.map(card), h('p', { class: 'note' }, h('a', { href: partsHref }, 'Change the services, material or size')));
 }
 
 // v0.17: a "Danger notice" button on C1/C2 observations (or "View danger notice" once there is one).

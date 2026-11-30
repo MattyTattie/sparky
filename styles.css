@@ -1040,3 +1040,8 @@ html.dark details.circmore > summary { background: var(--card); border-color: va
 /* v0.49.0: "More info" links get the same 44px tap area */
 .infolink { position: relative; }
 .infolink::after { content: ''; position: absolute; top: 50%; left: 50%; width: max(44px, calc(100% + 12px)); height: 44px; transform: translate(-50%, -50%); }
+/* v0.51.0: 3-phase columns on the schedule table */
+table.sched td.ph3[data-k="ph"] { min-width: 78px; }
+table.sched td.ph3 select { padding: 4px 2px; }
+table.sched td.ph3 input:disabled { color: var(--muted, #8a94a3); }
+table.sched .wayopen .wn { white-space: nowrap; }
