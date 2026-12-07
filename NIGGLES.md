@@ -1,11 +1,11 @@
 # Sparky — niggles and update lists
 
-## v0.51.1 — BUILT LOCALLY (not live; waits for Matthew's go live). Screenshots: /workspace/polish-review/zspro-v0511/for-matthew/
-- [BUILT locally] Circuit list sits above Board details on the phone board page. Board details stay collapsed once there are circuits (open on a new empty board, or if you open them).
-- [BUILT locally] "Before the PDF goes out": Still to fill in and Worth a look are open, so the items are listed, not hidden under the headings.
-- [BUILT locally] Circuit header follows the printed number: after picking L1-L3 it shows e.g. "Circuit 4L1-L3", not "Circuit 5". Single-phase stays 1, 2, 3; 3-phase stays 1L1, 2L1… / 4L1-L3.
-- [BUILT locally] 3-phase tick sits at the top of Board details (not below the fold). The label wraps on a 390px phone.
-- [BUILT locally] In-app PDF viewer: filename ellipsizes on one line; Email / Share sit on a second row on a narrow phone.
+## v0.51.1 — LIVE 7 Dec 2026 14:14:23 GMT (commit 93e323a; web only, Android stays v6 / 0.51.0). Screenshots: /workspace/polish-review/zspro-v0511/for-matthew/. Light live check: 103/103 files match, 46 routes 0 errors, backups load (see /workspace/polish-review/zspro-v0511/live/livecheck511.json).
+- [LIVE] Circuit list sits above Board details on the phone board page. Board details stay collapsed once there are circuits (open on a new empty board, or if you open them).
+- [LIVE] "Before the PDF goes out": Still to fill in and Worth a look are open, so the items are listed, not hidden under the headings.
+- [LIVE] Circuit header follows the printed number: after picking L1-L3 it shows e.g. "Circuit 4L1-L3", not "Circuit 5". Single-phase stays 1, 2, 3; 3-phase stays 1L1, 2L1… / 4L1-L3.
+- [LIVE] 3-phase tick sits at the top of Board details (not below the fold). The label wraps on a 390px phone.
+- [LIVE] In-app PDF viewer: filename ellipsizes on one line; Email / Share sit on a second row on a narrow phone.
 
 
 ## v0.51.0 — LIVE 30 Nov 2026 18:28 GMT (commit 0d94410; Android v6 released as app-v6)
