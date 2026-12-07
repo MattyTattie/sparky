@@ -156,9 +156,9 @@ route(/^\/cert\/([^/]+)\/b\/(\d+)$/, async (id, bi) => {
   page(b.ref || 'Board', [
     boardLine(cert, +bi),
     wayOrderLine(cert, b),
-    tools, // v0.45: circuits first; the board details fold sits under the buttons
-    boardDetails(cert, b),
+    tools, // v0.45 / v0.51.1: circuit list first so ways are quick to reach; Board details folds underneath
     circuitCards(cert, b, +bi),
+    boardDetails(cert, b),
     h('div', { class: 'note', style: 'margin:4px 0 8px' }, 'Tip: turn the phone sideways to see the whole schedule as a table.'),
     h('div', { class: 'btns full' }, h('button', { class: 'btn', onclick: () => addBoard(cert) }, '+ Add another board'), h('button', { class: 'btn', onclick: () => copyBoardDialog(cert, b) }, 'Copy this board'), h('button', { class: 'btn', onclick: () => copyBoardToJobDialog(cert, b) }, 'Copy to another job'), cert.boards.length > 1 ? h('button', { class: 'btn warn', onclick: async () => { if (await confirmBox('Delete this board?', `${b.ref} and its ${b.circuits.length} circuits`, 'Delete', 'warn')) { cert.boards.splice(+bi, 1); changed(); go(`#/cert/${id}/boards`); } } }, 'Delete board') : null),
     h('div', { class: 'notice amber' }, CHECK_NOTE),
@@ -170,19 +170,21 @@ function boardDetails(cert, b) {
   const F = (k, label, type = 'text') => field(b, { k, label, type: type });
   const rcdBox = boardRcdBox(cert, b);
   const sChips = cert.boards.indexOf(b) > 0 ? supplyChips(cert, b) : db1SupplyChips(b);
-  // v0.45: open only on a new board (no circuits yet and Zdb not filled in)
+  // v0.45: open only on a new board (no circuits yet)
   // v0.50.0: stays open when the page redraws (e.g. after the RCD boxes change the circuit lines)
+  // v0.51.1: once there are circuits, stay collapsed unless the user opened it (so the list stays in reach)
   const bk = b.id || cert.id + ':' + cert.boards.indexOf(b);
-  return h('details', { class: 'card boarddetails', open: BD_OPEN.has(bk) || (!b.zdb && !(b.circuits || []).length) ? true : null, ontoggle: (e) => { if (e.target.open) BD_OPEN.add(bk); else BD_OPEN.delete(bk); } },
-    h('summary', { style: 'font-weight:700' }, 'Board details', b.zdb ? h('span', { class: 'note' }, `  Zdb ${b.zdb} Ω · PFC ${b.ipf || '–'} kA`) : null),
+  const empty = !(b.circuits || []).length;
+  return h('details', { class: 'card boarddetails', open: BD_OPEN.has(bk) || empty ? true : null, ontoggle: (e) => { if (e.target.open) BD_OPEN.add(bk); else BD_OPEN.delete(bk); } },
+    h('summary', { style: 'font-weight:700' }, 'Board details', boardIs3ph(cert, b) ? h('span', { class: 'note' }, '  3-phase') : null, b.zdb ? h('span', { class: 'note' }, `  Zdb ${b.zdb} Ω · PFC ${b.ipf || '–'} kA`) : null),
     h('div', { style: 'margin-top:10px' },
+      threePhaseBox(cert, b, bk),
       F('ref', 'DB reference'), F('location', 'Location'),
       sChips,
       field(b, { k: 'suppliedFrom', label: 'Supplied from' }, () => sChips && sChips.redraw && sChips.redraw()),
       h('div', { class: 'grid3' }, F('ocpdBs', 'Supplying device BS (EN)'), F('ocpdType', 'Type'), F('ocpdRating', 'Rating (A)', 'num')),
       h('div', { class: 'grid3' }, F('zdb', 'Zdb (Ω)', 'num'), F('ipf', 'PFC (Ipf, kA)', 'num'), F('maxDemand', 'Max demand (A)', 'num')),
       h('a', { class: 'btn small', href: `#/calc/fault/${cert.id}/${cert.boards.indexOf(b)}` }, 'Work out the PFC at a sub-board'),
-      threePhaseBox(cert, b, bk),
       cert.boards.indexOf(b) > 0 ? boardEarthing(cert, b) : null,
       cert.boards.indexOf(b) > 0 ? boardMainSwitch(cert, b, () => rcdBox.redraw()) : msPointer(cert),
       h('div', { class: 'note', style: 'margin-top:12px' }, 'Other sources'), bidiTick(cert, b),
@@ -196,7 +198,7 @@ function boardDetails(cert, b) {
 function threePhaseBox(cert, b, bk) {
   const on = boardIs3ph(cert, b); const n = phaseCounts(b);
   return h('div', { class: 'tpbox' },
-    h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: on, onchange: (e) => { b.threePhase = e.target.checked; changed(); BD_OPEN.add(bk); render(); } }), '3-phase board (circuits on L1 / L2 / L3)'),
+    h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: on, onchange: (e) => { b.threePhase = e.target.checked; changed(); BD_OPEN.add(bk); render(); } }), h('span', {}, '3-phase board (circuits on L1 / L2 / L3)')),
     on ? h('div', { class: 'note tpcount' }, `Circuits on L1: ${n.L1} · L2: ${n.L2} · L3: ${n.L3}` + (n.TP ? ` (${n.TP} of them on all three phases)` : '') + (n.none ? ` · ${n.none} with no phase yet` : '') + '. Pick each circuit\u2019s phase on its page. Tick \u201cPhase sequence confirmed\u201d under Board checks when you\u2019ve checked it.') : null);
 }
 // v0.47.0: when the main switch is an RCD, its boxes are the board's RCD (no second set to fill in)
@@ -657,8 +659,16 @@ function circuitEditor({ cert, c, ctx, back, title, prev, next, extra = [], more
         : h('div', { class: 'btns', style: 'margin-top:6px' }, h('button', { class: 'btn small', type: 'button', onclick: async () => { if (await addObsDialog(cert, o)) drawObs(checkCircuit(c, ctx())); } }, `+ Add as observation (${o.code}): ${o.text.split(':')[0]}`)))) : null); };
   const limBox = h('div', { class: 'limit' });
   let updHint = () => {};
+  const setHead = () => {
+    if (mw) return;
+    const t = `Circuit ${numLabel(cert, boardOf(cert, c), c)}`;
+    const h1 = document.querySelector('header.top h1'); if (!h1) return;
+    const node = [...h1.childNodes].find((n) => n.nodeType === 3);
+    if (node) node.textContent = t;
+  };
   const refresh = () => {
     updHint();
+    setHead();
     const res = checkCircuit(c, ctx()); drawObs(res);
     for (const [k, el] of Object.entries(flagEls)) {
       const f = res.flags[k]; el.wrap.className = 'fld ' + (f ? f.level : ''); el.msg.textContent = f ? f.msg : '';
@@ -800,7 +810,7 @@ function circuitEditor({ cert, c, ctx, back, title, prev, next, extra = [], more
   const bd = mw ? null : boardOf(cert, c); const on3 = !mw && boardIs3ph(cert, bd);
   const phBox = h('div'); const phReadBox = h('div');
   const drawPh = () => fill(phBox, on3 ? h('div', { class: 'f phasepick', style: 'margin-bottom:10px' }, h('span', { class: 'note' }, 'Phase (3-phase board)'),
-    h('div', { class: 'chips' }, PHASES.map(([v, lab]) => h('button', { type: 'button', class: 'chip' + (c.ph === v ? ' on' : ''), 'aria-pressed': String(c.ph === v), onclick: () => { c.ph = c.ph === v ? '' : v; changed(); drawPh(); drawPhRead(); } }, lab))),
+    h('div', { class: 'chips' }, PHASES.map(([v, lab]) => h('button', { type: 'button', class: 'chip' + (c.ph === v ? ' on' : ''), 'aria-pressed': String(c.ph === v), onclick: () => { c.ph = c.ph === v ? '' : v; changed(); drawPh(); drawPhRead(); setHead(); } }, lab))),
     c.ph ? h('p', { class: 'note phprint' }, `Prints as ${numLabel(cert, bd, c)} (way number on its phase).`) : h('p', { class: 'note phprint' }, 'Pick a phase and it prints as way + phase, e.g. 1L1.')) : null);
   const drawPhRead = () => fill(phReadBox, on3 && isTP(c) ? h('div', { class: 'rcdgrp phread' }, h('div', { class: 'phd' }, h('span', {}, 'Per phase (3-phase circuit)')),
     PH_READ.map(([k, lab]) => h('div', { class: 'grid3' }, ['L1', 'L2', 'L3'].map((p) => h('label', { class: 'f' }, h('span', {}, `${lab} ${p} (\u03a9)`),

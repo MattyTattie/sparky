@@ -1,5 +1,13 @@
 # Sparky — niggles and update lists
 
+## v0.51.1 — BUILT LOCALLY (not live; waits for Matthew's go live). Screenshots: /workspace/polish-review/zspro-v0511/for-matthew/
+- [BUILT locally] Circuit list sits above Board details on the phone board page. Board details stay collapsed once there are circuits (open on a new empty board, or if you open them).
+- [BUILT locally] "Before the PDF goes out": Still to fill in and Worth a look are open, so the items are listed, not hidden under the headings.
+- [BUILT locally] Circuit header follows the printed number: after picking L1-L3 it shows e.g. "Circuit 4L1-L3", not "Circuit 5". Single-phase stays 1, 2, 3; 3-phase stays 1L1, 2L1… / 4L1-L3.
+- [BUILT locally] 3-phase tick sits at the top of Board details (not below the fold). The label wraps on a 390px phone.
+- [BUILT locally] In-app PDF viewer: filename ellipsizes on one line; Email / Share sit on a second row on a narrow phone.
+
+
 ## v0.51.0 — LIVE 30 Nov 2026 18:28 GMT (commit 0d94410; Android v6 released as app-v6)
 - [BUILT] Bonding schedule: main protective bonding per service (where connected, Ω, verified) plus supplementary, on one SCHEDULE OF PROTECTIVE BONDING sheet.
 - [BUILT] Board continuation sheet after the test results (per-phase readings and notes).

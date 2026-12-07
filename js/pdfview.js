@@ -18,10 +18,11 @@ export async function viewPdf(blob, name = 'certificate.pdf', { shareText = '', 
   const bg = h('div', { class: 'pdfview', role: 'dialog', 'aria-label': 'PDF preview' },
     h('div', { class: 'pdfbar' },
       h('button', { class: 'pdfbtn', 'aria-label': 'Close', onclick: close }, '✕'),
-      h('div', { class: 'pdfname' }, name, count),
+      h('div', { class: 'pdfwho' }, h('div', { class: 'pdfname', title: name }, name), count),
       h('button', { class: 'pdfbtn', 'aria-label': 'Zoom', onclick: () => { if (!doc) return; zoom = zoom === 1 ? 2 : 1; draw(); } }, icon('search', { size: 20 })),
-      email ? h('button', { class: 'pdfbtn wide', id: 'pdfemail', onclick: () => email() }, 'Email') : null,
-      h('button', { class: 'pdfbtn wide', onclick: async () => { const r = await shareOrDownload(blob, name, shareText); if (r === 'downloaded') toast('Saved to your downloads'); } }, 'Share / print')),
+      h('div', { class: 'pdfactions' },
+        email ? h('button', { class: 'pdfbtn wide', id: 'pdfemail', onclick: () => email() }, 'Email') : null,
+        h('button', { class: 'pdfbtn wide', onclick: async () => { const r = await shareOrDownload(blob, name, shareText); if (r === 'downloaded') toast('Saved to your downloads'); } }, 'Share / print'))),
     pages);
   document.body.append(bg); document.body.classList.add('noscroll');
   window.addEventListener('hashchange', close);
@@ -42,7 +43,7 @@ export async function viewPdf(blob, name = 'certificate.pdf', { shareText = '', 
   try {
     const { getDocument } = await pdfjs();
     doc = await getDocument({ data: new Uint8Array(await blob.arrayBuffer()), isEvalSupported: false }).promise;
-    count.textContent = ` · ${doc.numPages} page${doc.numPages === 1 ? '' : 's'}`;
+    count.textContent = `${doc.numPages} page${doc.numPages === 1 ? '' : 's'}`;
     await draw();
   } catch (e) {
     console.error(e);

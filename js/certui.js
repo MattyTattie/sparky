@@ -145,6 +145,7 @@ async function askIssued(cert, direct) {
 }
 // v0.46.0: Check certificate: problems grouped, each a link. Before a PDF it warns but lets you carry on.
 // v0.50.0: a one-line count ("3 to fix · 8 to fill in · 4 worth a look"), groups that fold (Needs fixing open), a
+// v0.51.1: before a PDF, Still to fill in / Worth a look are open too, so the items aren't hidden under the headings
 // board filter, "Fix next" (walks through the items, a bar at the top of each page) and, on an EICR, "Add as
 // observation" on a red reading (an EICR records what it finds: it doesn't fix it).
 // v0.50.0 (EICR): red readings not yet recorded as an observation
@@ -207,7 +208,7 @@ export async function certCheckDialog(cert, { pdf = false } = {}) {
       h('p', { class: 'note' }, pdf ? 'Tap one to go to it, or make the PDF anyway.' : 'Tap one to go to it. Fix next takes you through them in turn.'),
       boardsWith.length > 1 ? h('div', { class: 'chips small ccfilter', role: 'group', 'aria-label': 'Show one board' }, [[-1, 'All boards'], ...boardsWith.map((bi) => [bi, (cert.boards[bi] || {}).ref || 'DB' + (bi + 1)])].map(([v, t]) => h('button', { type: 'button', class: 'chip' + (filter === v ? ' on' : ''), 'aria-pressed': String(filter === v), onclick: () => { filter = v; draw(); } }, t))) : null,
       r.groups.map((g) => { const its = items(g); if (!its.length) return null;
-        return h('details', { class: 'ccgroup ' + g.level, open: g.id === 'fix' || (!pdf && its.length <= 6) ? true : null },
+        return h('details', { class: 'ccgroup ' + g.level, open: g.id === 'fix' || g.id === 'missing' || pdf || its.length <= 8 ? true : null },
           h('summary', { class: 'cchd' }, `${g.title} (${its.length})`),
           h('div', { class: 'list' }, its.map((it) => h('div', { class: 'ccitem' },
             h('a', { class: 'row', href: it.href, onclick: (e) => { e.preventDefault(); goTo = it.href; if (cancelBtn) cancelBtn.click(); } },

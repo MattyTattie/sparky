@@ -1,6 +1,7 @@
 # Handoff notes
 
-Status: live is **v0.51.0 beta** (https://mattytattie.github.io/sparky/, commit 0d94410, live 30 Nov 2026 18:28 GMT: bonding schedule, board continuation sheet, 3-phase columns, 3-phase numbering 1L1 / 4L1-L3). Android: latest APK is Zs Pro v6 (0.51.0) at https://github.com/MattyTattie/sparky/releases/download/app-v6/ZsPro-0.51.0.apk. The app is called Zs Pro; repo, data keys, cache prefix and Android package still say sparky on purpose (see RENAME.md).
+Status: live is still **v0.51.0 beta**. **v0.51.1 is built locally, not pushed** (circuit list above Board details, pre-PDF items listed, circuit header 4L1-L3, 3-phase tick wraps and sits higher, tidy PDF viewer filename). Screenshots: /workspace/polish-review/zspro-v0511/for-matthew/. Tests: tests/v511.test.mjs (light checks only). Waits for Matthew's go live.
+Was: live is **v0.51.0 beta** (https://mattytattie.github.io/sparky/, commit 0d94410, live 30 Nov 2026 18:28 GMT: bonding schedule, board continuation sheet, 3-phase columns, 3-phase numbering 1L1 / 4L1-L3). Android: latest APK is Zs Pro v6 (0.51.0) at https://github.com/MattyTattie/sparky/releases/download/app-v6/ZsPro-0.51.0.apk. The app is called Zs Pro; repo, data keys, cache prefix and Android package still say sparky on purpose (see RENAME.md).
 Run the tests with `node --test tests/*.test.mjs tests/*.test.js` (plain `node --test tests/` doesn't work on Node 24). PDF tests find jsPDF's Node build through tests/jspdf-node.cjs; if it's missing it runs tests/setup-jspdf.sh (npm, into tests/.jspdf, git-ignored).
 
 Open points
